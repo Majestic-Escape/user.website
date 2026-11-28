@@ -22,6 +22,7 @@ import { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 import { safeReturnPath, takeReturnPath } from "@/lib/auth-return";
+import { SignedInRedirecting, useSignedInRedirect } from "@/hooks/use-signed-in-redirect";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -45,6 +46,8 @@ export default function LoginForm() {
   // const returnUrl = params.get("returnUrl");
   // console.log("nnic", returnUrl);
   const router = useRouter();
+  // Already signed in: on to where a sign-in would go (same target as below).
+  const alreadySignedIn = useSignedInRedirect(() => takeReturnPath(safeReturnPath(returnUrl) ?? "/"));
   useEffect(() => {
     const handleResize = () => {
       const keyboardHeight = window.visualViewport.height - window.innerHeight;
@@ -303,6 +306,7 @@ export default function LoginForm() {
       </div>
     );
   }
+  if (alreadySignedIn) return <SignedInRedirecting />;
   return (
     <div className="p-6 lg:p-10 flex flex-col justify-center items-start max-w-md mx-auto w-full">
       <div className="mb-8">

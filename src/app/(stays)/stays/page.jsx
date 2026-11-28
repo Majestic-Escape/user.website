@@ -12,7 +12,7 @@ export default async function Stays() {
   const state = await prefetchCatalogue();
   return (
     <HydrationBoundary state={state ?? undefined}>
-      <main className="pt-40 pb-16 md:pt-56 desktop:pt-64">
+      <main className="below-phone-cats pt-40 pb-16 md:pt-56 desktop:pt-64">
         <StaysProperties />
         <LocationWiseStays />
       </main>

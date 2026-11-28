@@ -128,9 +128,12 @@ export default async function RootLayout({ children }: RootLayoutProps) {
   // Experiences / Services switches for the header tabs; read at page
   // generation (cached, purged by the admin's save), never per visitor.
   const sections = await fetchSiteSections();
+  // No optional section on: the category strip is not drawn (Stays alone is
+  // no choice), and the phone pages that sit below it drop its height.
+  const noCategories = !sections.experiences && !sections.services;
   return (
     // suppressHydrationWarning: CHROME_STATE adds data-* attributes to <html> before hydration.
-    <html lang="en" className={`${bricolage.variable} ${poppins.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${bricolage.variable} ${poppins.variable}`} data-cats={noCategories ? "none" : undefined} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: CHROME_STATE }} />
         <Analytics />

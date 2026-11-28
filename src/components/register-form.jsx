@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
+import { SignedInRedirecting, useSignedInRedirect } from "@/hooks/use-signed-in-redirect";
 import { toast } from "sonner";
 import {
   InputOTP,
@@ -46,6 +47,8 @@ export default function RegisterPage() {
   const { login } = useAuth();
 
   const router = useRouter();
+  // Already signed in: on to where a sign-up would go.
+  const alreadySignedIn = useSignedInRedirect(() => "/stays"); // the form itself goes to /stays
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -281,6 +284,7 @@ export default function RegisterPage() {
     return d.toISOString().split("T")[0];
   })();
 
+  if (alreadySignedIn) return <SignedInRedirecting />;
   return (
     <main className="min-h-screen flex items-center justify-center bg-white ">
       <form
