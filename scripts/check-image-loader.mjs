@@ -88,7 +88,7 @@ const NOT_MEDIA = /icon|logo|placeholder|\/images\/|\/carousel\//i;
 // the default next/image path. Each entry must still exist.
 const STATIC_DATA = new Set([
   "src/app/(landing)/blogs/page.tsx",
-  "src/app/(landing)/experience/page.tsx",
+  "src/app/(landing)/experience/experience-page.tsx",
   "src/app/(landing)/experience/components/review.tsx",
   "src/components/experiences/share-dialog.jsx",
   "src/components/experience-block.tsx",

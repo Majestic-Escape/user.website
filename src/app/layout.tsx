@@ -6,6 +6,8 @@ import { Providers } from "@/components/providers";
 import { ChromeAutoHide } from "@/components/chrome-auto-hide";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { UnreadCountProvider } from "@/contexts/UnreadCountContext";
+import { SiteSectionsProvider } from "@/contexts/SiteSectionsContext";
+import { fetchSiteSections } from "@/lib/server/site-sections";
 import { Toaster } from "sonner";
 import Script from "next/script";
 
@@ -122,7 +124,10 @@ interface RootLayoutProps {
   children: ReactNode;
 }
 
-export default function RootLayout({ children }: RootLayoutProps) {
+export default async function RootLayout({ children }: RootLayoutProps) {
+  // Experiences / Services switches for the header tabs; read at page
+  // generation (cached, purged by the admin's save), never per visitor.
+  const sections = await fetchSiteSections();
   return (
     // suppressHydrationWarning: CHROME_STATE adds data-* attributes to <html> before hydration.
     <html lang="en" className={`${bricolage.variable} ${poppins.variable}`} suppressHydrationWarning>
@@ -131,13 +136,15 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <Analytics />
       </head>
       <body className="antialiased">
-        <Providers>
-          <AuthProvider>
-            <UnreadCountProvider>
-              <div>{children}</div>
-            </UnreadCountProvider>
-          </AuthProvider>
-        </Providers>
+        <SiteSectionsProvider value={sections}>
+          <Providers>
+            <AuthProvider>
+              <UnreadCountProvider>
+                <div>{children}</div>
+              </UnreadCountProvider>
+            </AuthProvider>
+          </Providers>
+        </SiteSectionsProvider>
         <ChromeAutoHide />
         <Toaster position="top-center" closeButton richColors />
         {EXPLICIT_WIDGET_URL ? (
