@@ -63,7 +63,7 @@ export function PriceNavigation() {
             )}
           </span>
           <span className="mt-0.5 block truncate text-xs text-graphite">
-            {!priceKnown
+            {!priceKnown || perNight === null
               ? "\u00a0"
               : hasDates && range.from && range.to
               ? `For ${nightsText(nights)} · ${formatStayRange(range.from, range.to, { short: true })}`
