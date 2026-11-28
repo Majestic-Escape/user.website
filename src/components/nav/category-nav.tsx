@@ -37,6 +37,9 @@ export default function CategoryNav({ variant, compact = false }: { variant: "de
   const pathname = usePathname() || "";
   const sections = useSiteSections();
   const items = CATEGORIES.filter((c) => !c.section || sections[c.section]);
+  // Stays alone is no choice at all: no strip (the root layout marks <html
+  // data-cats="none"> so the phone pages below drop its height, globals.css).
+  if (items.length < 2) return null;
   const cols = COLS[items.length - 1];
 
   if (variant === "mobile") {

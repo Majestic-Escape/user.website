@@ -78,7 +78,7 @@ export default function FilterProperties({
 
   return (
     <>
-      <header className="pt-16">
+      <header className="below-phone-cats pt-16">
         <SheetProvider>
           {/* <div className="fixed pt-6 top-16 z-40 bg-white shadow-sm"> */}
           {/* <SearchFilter
