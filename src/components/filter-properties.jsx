@@ -48,9 +48,6 @@ export default function FilterProperties({
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("new pr", properties);
-  }
   // A missing/odd payload is an empty result, not an eternal skeleton (and
   // never call setState during render).
   const properties = Array.isArray(propertiesProp) ? propertiesProp : [];
@@ -78,7 +75,7 @@ export default function FilterProperties({
 
   return (
     <>
-      <header className="pt-16">
+      <header className="below-phone-cats pt-16">
         <SheetProvider>
           {/* <div className="fixed pt-6 top-16 z-40 bg-white shadow-sm"> */}
           {/* <SearchFilter

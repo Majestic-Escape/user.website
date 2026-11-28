@@ -585,3 +585,16 @@ html:not([data-auth="in"]) .auth-in-only,
 html[data-msg="off"] .msg-only {
   display: none !important;
 }
+
+/* No optional section switched on (app/layout.tsx data-cats="none"): the phone
+   header has no category strip (components/nav/category-nav.tsx), so the
+   pages that sit right below it move up by the strip's height at the top of
+   the page, built from the strip's own sizes: list p-1 + link py-2 + picture
+   mb-1 + label line (0.5 + 1 + 0.25 + 1.25 = 3rem) + the 38px picture
+   (70x38) = 83px at the 15px root. tests/pw-final/site-nav-polish.js checks
+   the content keeps its distance to the header. */
+@media (max-width: 767px) {
+  html[data-cats="none"] .below-phone-cats {
+    margin-top: calc(-3rem - 38px);
+  }
+}
