@@ -1,5 +1,10 @@
-export default function sitemap() {
+import { fetchSiteSections } from "@/lib/server/site-sections";
+
+export default async function sitemap() {
   const BASE_URL = process.env.NEXTAUTH_URL;
+  // a section the admin switched off answers 404: keep it out of the sitemap
+  const sections = await fetchSiteSections();
+  const off = new Set([!sections.experiences && `${BASE_URL}/experiences`, !sections.services && `${BASE_URL}/services`].filter(Boolean));
   return [
     {
       url: `${BASE_URL}`,
@@ -103,5 +108,5 @@ export default function sitemap() {
       changeFrequency: "monthly",
       priority: 0.5,
     },
-  ];
+  ].filter((entry) => !off.has(entry.url));
 }
