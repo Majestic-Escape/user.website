@@ -2,22 +2,25 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { PUBLIC } from "@/lib/query-presets";
+import { differenceInCalendarDays, format } from "date-fns";
+import { LIVE, PUBLIC } from "@/lib/query-presets";
 import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import MediaImage, { PHOTO_PLACEHOLDER } from "@/components/ui/media-image";
+import { BookingSheet } from "@/components/booking/booking-sheet";
+import StayDatesSheet, { darkButtonCls, textButtonCls } from "@/components/booking/stay-dates-sheet";
+import GuestSteppers, { bookingGuestSummary } from "@/components/booking/guest-steppers";
+import { chipCls, SummaryRow } from "@/components/booking/price-details-sheet";
+import { bookedSet, formatStayRange, nightsText } from "@/lib/booking/stay-dates";
+import { currentPath, goToLogin } from "@/lib/auth-return";
+import { readStoredToken } from "@/lib/session";
+import { leaveLayersThen } from "@/lib/ui/layers";
 
-import { Star, ChevronLeft, Check, AlertTriangle, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, AlertTriangle, Loader2, Clock, Zap } from "lucide-react";
 import Link from "next/link";
 
 import { toast } from "sonner";
@@ -41,8 +44,6 @@ import {
   fetchLatestProperty,
   fetchProperty,
 } from "@/lib/api/property";
-import { createPortal } from "react-dom";
-import LoginLink from "@/components/login-link";
 import { verifyWithRetry } from "@/lib/payment-verify";
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -168,73 +169,16 @@ const priceStay = (listing, nightsCount) => {
   };
 };
 
-function GuestModal({ onClose, children }) {
-  if (typeof window === "undefined") return null;
+const capitalize = (s) => (typeof s === "string" && s ? s[0].toUpperCase() + s.slice(1) : "");
+// "pets_allowed" → "Pets allowed" (as the stay page writes a rule)
+const ruleLabel = (str) => {
+  const words = str.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
+};
+// Checkout dates are UTC-midnight instants; the calendar works in local days.
+const localDay = (d) => (d instanceof Date && !Number.isNaN(d.getTime()) ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) : undefined);
 
-  return createPortal(
-    <div className="fixed inset-0 z-[1200] bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        {children}
-      </div>
-    </div>,
-    document.body,
-  );
-}
 // Create a BookPageContent component that uses React Query
-// Module-level on purpose: a component defined inside another component is a
-// new type on every render, so React unmounted and remounted it each time the
-// parent re-rendered.
-function PriceBreakdownModal({ onClose, totals, date, money }) {
-  if (typeof window === "undefined") return null;
-
-  return createPortal(
-    <div className="fixed inset-0 z-[1200] bg-black/50 flex items-center justify-center">
-      <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b">
-          <h2 className="text-lg font-semibold">Price breakdown</h2>
-          <button onClick={onClose}>✕</button>
-        </div>
-
-        <div className="px-6 py-4 space-y-4 text-sm">
-          <div className="flex justify-between">
-            <span>
-              {totals.nights} night ·{" "}
-              {date.from.toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-              })}{" "}
-              –{" "}
-              {date.to.toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-              })}
-            </span>
-            <span>{money(totals.subtotal)}</span>
-          </div>
-
-          <div className="flex justify-between">
-            <span>Service fee</span>
-            <span>{money(totals.serviceFee)}</span>
-          </div>
-
-          <div className="flex justify-between">
-            <span>Taxes</span>
-            <span>{money(totals.nightlytax)}</span>
-          </div>
-
-          <hr />
-
-          <div className="flex justify-between font-semibold">
-            <span>Total (INR)</span>
-            <span>{money(totals.total)}</span>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 function BookPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -244,7 +188,9 @@ function BookPageContent() {
   const viewer = user?._id ?? "anon";
   const params = useParams();
   const propertyId = params.id;
-  const [isAuth, setIsAuth] = useState(false);
+  // Signed in = a stored session once AuthContext has read it (the guest
+  // view never flashes for a signed-in guest).
+  const isAuth = authReady && !!readStoredToken();
   const [ban, setBan] = useState(false);
   const [guestSaving, setGuestSaving] = useState(false);
   // Synchronous re-entry guard: two clicks in the same tick both see
@@ -252,10 +198,13 @@ function BookPageContent() {
   // mounts a render later — either would have created two bookings + orders.
   const confirmInFlight = useRef(false);
   const queryClient = useQueryClient();
-  const [date, setDate] = useState({
-    from: paramDate(searchParams.get("checkin")),
-    to: paramDate(searchParams.get("checkout")),
-  });
+  // The stay window is the URL's; Change on this page rewrites the URL.
+  const checkinParam = searchParams.get("checkin");
+  const checkoutParam = searchParams.get("checkout");
+  const date = useMemo(
+    () => ({ from: paramDate(checkinParam), to: paramDate(checkoutParam) }),
+    [checkinParam, checkoutParam],
+  );
   // The page is only meaningful with a valid stay window. Links from the
   // booking widget always carry one, but refreshes, shared links and bots
   // can land here without it — never crash on that, show a way back instead.
@@ -290,11 +239,6 @@ function BookPageContent() {
     el.focus({ preventScroll: true });
   }, [paymentIssue]);
   const [unavailableDates, setUnavailableDates] = useState([]);
-  const auth = async () => {
-    const getLocalData = await localStorage.getItem("token");
-    const data = JSON.parse(getLocalData);
-    if (data) setIsAuth(true);
-  };
 
   const userData = async () => {
     const getLocalData = await localStorage.getItem("token");
@@ -343,7 +287,6 @@ function BookPageContent() {
     }
   };
   useEffect(() => {
-    auth();
     userData();
   }, []);
 
@@ -386,7 +329,9 @@ function BookPageContent() {
     children: [],
   });
   const [showPriceBreakdown, setShowPriceBreakdown] = useState(false);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [datesOpen, setDatesOpen] = useState(false);
+  const [guestsOpen, setGuestsOpen] = useState(false);
+  const [draftGuests, setDraftGuests] = useState({ adults: 1, children: 0, infants: 0 });
   const [formErrors, setFormErrors] = useState({});
   // Fetch property data using TanStack Query
   const {
@@ -404,78 +349,43 @@ function BookPageContent() {
   });
   const listingMissing =
     !isListingId(propertyId) || error?.status === 404 || error?.status === 400;
+  // Booked nights for "Change dates": fetched only when that sheet opens
+  // (shared cache with the stay page). Payment re-checks them regardless.
+  const { data: bookedList, isPending: bookedLoading } = useQuery({
+    queryKey: queryKeys.checkDates(propertyId),
+    queryFn: () => fetchLatestAvailability(propertyId),
+    enabled: datesOpen && isListingId(propertyId),
+    ...LIVE,
+  });
+  const bookedNights = useMemo(() => bookedSet(bookedList), [bookedList]);
+  // Change on this page: the new dates / guests are written into the URL in
+  // place (no new history entry, no server round trip: Next keeps
+  // useSearchParams in step with history.replaceState), once the sheet's own
+  // history entry is gone (lib/ui/layers). Everything priced here derives
+  // from the URL, and payment re-checks price and availability anyway.
+  const applyStay = ({ checkin, checkout, guests: nextGuests }) => {
+    const next = new URLSearchParams(searchParams.toString());
+    if (checkin && checkout) {
+      next.set("checkin", format(checkin, "yyyy-MM-dd"));
+      next.set("checkout", format(checkout, "yyyy-MM-dd"));
+      next.set("nights", String(differenceInCalendarDays(checkout, checkin)));
+    }
+    if (nextGuests) {
+      next.set("adults", String(nextGuests.adults));
+      next.set("children", String(nextGuests.children));
+      next.set("infants", String(nextGuests.infants));
+      next.set("guests", String(nextGuests.adults + nextGuests.children));
+    }
+    const url = `${window.location.pathname}?${next.toString()}`;
+    leaveLayersThen(() => {
+      setDatesOpen(false);
+      setGuestsOpen(false);
+      window.history.replaceState(null, "", url);
+    });
+  };
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("property", property);
   }
-  useEffect(() => {
-    if (showPriceBreakdown) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-  }, [showPriceBreakdown]);
-
-  useEffect(() => {
-    if (showGuestModal || showPriceBreakdown) {
-      setCurrentIndex(0);
-
-      // Save current scroll position
-      const scrollY = window.scrollY;
-      document.body.style.position = "fixed";
-      document.body.style.top = `-${scrollY}px`;
-      document.body.style.left = "0";
-      document.body.style.right = "0";
-      document.body.style.overflow = "hidden";
-
-      // Store scroll position for later restoration
-      document.body.dataset.scrollY = scrollY.toString();
-    } else {
-      // Restore scroll position
-      const scrollY = document.body.dataset.scrollY || "0";
-      document.body.style.position = "";
-      document.body.style.top = "";
-      document.body.style.left = "";
-      document.body.style.right = "";
-      document.body.style.overflow = "";
-
-      // Scroll back to original position
-      window.scrollTo(0, parseInt(scrollY, 10));
-
-      // Clean up
-      delete document.body.dataset.scrollY;
-    }
-
-    return () => {
-      // Cleanup on unmount OR when dependencies change
-      const scrollY = document.body.dataset.scrollY || "0";
-
-      // Restore all styles
-      document.body.style.position = "";
-      document.body.style.top = "";
-      document.body.style.left = "";
-      document.body.style.right = "";
-      document.body.style.overflow = "";
-
-      // Also reset on html element to be safe
-      document.documentElement.style.overflow = "";
-
-      // Restore scroll position if we have it stored
-      if (scrollY !== "0") {
-        requestAnimationFrame(() => {
-          window.scrollTo(0, parseInt(scrollY, 10));
-        });
-      }
-
-      // Clean up data attribute
-      delete document.body.dataset.scrollY;
-
-      // Remove any modal-related classes. Not razorpay-lock: this cleanup
-      // also runs when the guest modal closes right after Razorpay opened
-      // (handleConfirmGuestInfo), and used to drop the lock mid-checkout;
-      // the Razorpay lock has its own unmount cleanup.
-      document.body.classList.remove("modal-lock");
-    };
-  }, [showGuestModal, showPriceBreakdown]);
 
   // The page scrolls on <html> (globals.css sets overflow-x on html and
   // body, so body's overflow no longer reaches the viewport): a lock on
@@ -722,8 +632,12 @@ function BookPageContent() {
     //   });
     // }
   };
-  // Load Razorpay SDK
+  // Load Razorpay SDK: only for a signed-in guest (a signed-out visitor can't
+  // pay here) and only once per page load (it used to be appended again on
+  // every visit to checkout).
   useEffect(() => {
+    if (!isAuth || typeof window.Razorpay !== "undefined") return;
+    if (document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]')) return;
     const loadRazorpayScript = () => {
       return new Promise((resolve) => {
         const script = document.createElement("script");
@@ -747,7 +661,7 @@ function BookPageContent() {
     };
 
     initializeRazorpay();
-  }, []);
+  }, [isAuth]);
 
   const saveData = async (
     propertyId,
@@ -1267,7 +1181,7 @@ function BookPageContent() {
       <div className="min-h-[60vh] flex items-center justify-center px-4 font-poppins">
         <div
           role="status"
-          className="w-full max-w-md rounded-xl border border-lightGray bg-white p-8 text-center shadow-sm"
+          className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 text-center shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
         >
           <h1 className="font-bricolage text-2xl font-semibold text-graphite">
             Choose your dates first
@@ -1278,7 +1192,7 @@ function BookPageContent() {
           </p>
           <Link
             href={`/stay/${propertyId}`}
-            className="mt-6 inline-flex items-center justify-center rounded-full bg-primaryGreen px-6 py-2.5 text-sm font-medium text-white transition hover:bg-brightGreen active:scale-95 motion-reduce:active:scale-100"
+            className="mt-6 inline-flex h-12 items-center justify-center rounded-full bg-primaryGreen px-6 text-sm font-semibold text-white transition hover:bg-brightGreen active:scale-95 motion-reduce:active:scale-100"
           >
             Back to listing
           </Link>
@@ -1292,14 +1206,10 @@ function BookPageContent() {
   }
   if (summaryRoute) {
     return (
-      <>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="h-20 w-20 animate-spin rounded-full border-b-2 border-current"></div>
-          <div className="pl-16">
-            <h1>Taking you to summary page...</h1>
-          </div>
-        </div>
-      </>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4 font-poppins" role="status">
+        <Loader2 className="h-10 w-10 text-primaryGreen motion-safe:animate-spin" aria-hidden="true" />
+        <p className="font-bricolage text-lg font-semibold text-absoluteDark">Taking you to your booking summary…</p>
+      </div>
     );
   }
 
@@ -1308,7 +1218,7 @@ function BookPageContent() {
       <div className="min-h-[60vh] flex items-center justify-center px-4 font-poppins">
         <div
           role="status"
-          className="w-full max-w-md rounded-xl border border-lightGray bg-white p-8 text-center shadow-sm"
+          className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 text-center shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
         >
           <h1 className="font-bricolage text-2xl font-semibold text-graphite">
             This stay doesn&apos;t exist
@@ -1319,7 +1229,7 @@ function BookPageContent() {
           </p>
           <Link
             href="/"
-            className="mt-6 inline-flex items-center justify-center rounded-full bg-primaryGreen px-6 py-2.5 text-sm font-medium text-white hover:bg-brightGreen"
+            className="mt-6 inline-flex h-12 items-center justify-center rounded-full bg-primaryGreen px-6 text-sm font-semibold text-white hover:bg-brightGreen"
           >
             Browse stays
           </Link>
@@ -1370,569 +1280,550 @@ function BookPageContent() {
 
   // Extract property details
   const propertyTitle = property?.title || "Property";
-  const propertyLocation = property?.address
-    ? `${property.address.city || ""}, ${property.address.state || ""}, ${
-        property.address.country || ""
-      }`
-    : "Location not specified";
   const propertyImage = property?.photos?.[0];
   const propertyPrice = parseFiniteNumber(property?.basePrice);
-  const propertyRating = property?.rating || 0;
-  const propertyReviews = property?.reviews?.length || 0;
-  const propertyAmenities = property?.amenities?.map((a) => a.name);
-  const propertyHouseRules = property?.houseRules || [
-    "No smoking",
-    "No parties",
-    "No pets",
-  ];
+  const stayKind = [capitalize(property?.placeType), capitalize(property?.propertyType)].filter(Boolean).join(" ");
+  const stayWhere = [property?.address?.city, property?.address?.state].filter(Boolean).join(", ");
   const found = Object.entries(property?.cancellationType ?? {}).find(
-    ([key, value]) => value === true,
+    ([, value]) => value === true,
+  );
+  const policyName = found ? capitalize(found[0]) : null;
+  // The listing's own rules, picked exactly like the stay page shows them
+  // (stay/[id]/components/property-amenities.tsx). There used to be a fixed
+  // "No smoking / No parties / No pets" list here whatever the stay allowed.
+  const selectedRules = Array.isArray(property?.selectedRules) ? property.selectedRules.filter((r) => typeof r === "string" && r) : [];
+  const customRules = Array.isArray(property?.customRules) ? property.customRules.filter((r) => typeof r === "string" && r) : [];
+  const houseRules = (
+    selectedRules.length && customRules.length
+      ? [...selectedRules.filter((r) => r.includes("_")), ...customRules]
+      : selectedRules.length
+        ? selectedRules
+        : customRules
+  ).map(ruleLabel);
+  const guestLine = hasValidGuests
+    ? bookingGuestSummary({ adults, children, infants })
+    : "Guest details in this link are invalid";
+  const stayDates = formatStayRange(date.from, date.to, { utc: true });
+
+  const goBack = () => {
+    // a shared link has nothing to go back to: the listing instead
+    if (window.history.length > 1) router.back();
+    else router.push(`/stay/${propertyId}`);
+  };
+
+  const summaryCard = (
+    <section aria-label="Your booking" className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6 lg:shadow-[0_6px_16px_rgba(0,0,0,0.08)]">
+      <div className="flex items-start gap-4">
+        <MediaImage
+          src={propertyImage || PHOTO_PLACEHOLDER}
+          unoptimized={!propertyImage}
+          alt=""
+          width={104}
+          height={96}
+          sizes="104px"
+          className="h-24 w-[104px] shrink-0 rounded-xl bg-gray-100 object-cover"
+        />
+        <div className="min-w-0 pt-0.5">
+          <h2 className="font-bricolage text-lg font-semibold leading-6 text-absoluteDark line-clamp-3 break-words">{propertyTitle}</h2>
+          {stayKind || stayWhere ? (
+            <p className="mt-1 text-sm text-stone">{[stayKind, stayWhere && `in ${stayWhere}`].filter(Boolean).join(" ")}</p>
+          ) : null}
+        </div>
+      </div>
+      <div className="mt-5 divide-y divide-gray-200 border-t border-gray-200">
+        <SummaryRow
+          label="Dates"
+          value={stayDates}
+          action={
+            <button type="button" className={chipCls} onClick={() => setDatesOpen(true)} aria-haspopup="dialog">
+              Change
+            </button>
+          }
+        />
+        <SummaryRow
+          label="Guests"
+          value={guestLine}
+          action={
+            hasValidGuests ? (
+              <button
+                type="button"
+                className={chipCls}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setDraftGuests({ adults, children, infants });
+                  setGuestsOpen(true);
+                }}
+              >
+                Change
+              </button>
+            ) : null
+          }
+        />
+        <div className="py-4">
+          <p className="text-[15px] font-semibold text-absoluteDark">Price details</p>
+          <div className="mt-3 space-y-2 text-[15px] text-graphite">
+            <div className="flex justify-between gap-4">
+              <span>
+                {money(propertyPrice)} x {nightsText(totals.nights)}
+              </span>
+              <span className="tabular-nums">{money(totals.subtotal)}</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span>Taxes</span>
+              <span className="tabular-nums">{money(totals.taxes)}</span>
+            </div>
+          </div>
+        </div>
+        <div className="pt-4">
+          <div className="flex justify-between gap-4 text-base font-semibold text-absoluteDark">
+            <span>Total (INR)</span>
+            <span className="tabular-nums">{money(totals.total)}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowPriceBreakdown(true)}
+            aria-haspopup="dialog"
+            className="-ml-1 mt-2 inline-flex min-h-[36px] items-center rounded-md px-1 text-sm font-semibold text-absoluteDark underline underline-offset-2 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+          >
+            Price breakdown
+          </button>
+        </div>
+      </div>
+    </section>
   );
 
-  const propertyCheckIn = property?.checkInTime || "2:00 PM";
-  const propertyCheckOut = property?.checkOutTime || "11:00 AM";
-  if (isAuth) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-24 md:py-32">
-        <Button variant="ghost" className="mb-6" onClick={() => router.back()}>
-          <ChevronLeft className="mr-2 h-4 w-4" /> Back to listing
-        </Button>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div>
-            <h1 className="text-3xl font-semibold font-bricolage mb-6">
-              Confirm and pay
-            </h1>
+  const policySection = (
+    <section className="py-8">
+      <h2 className="font-bricolage text-[22px] font-semibold text-absoluteDark">Cancellation policy</h2>
+      <p className="mt-2 text-[15px] leading-6 text-graphite">
+        {policyName
+          ? `This stay has a ${policyName.toLowerCase()} cancellation policy.`
+          : "This stay follows our standard cancellation policy."}{" "}
+        <Link href="/cancellation-policy" className="font-semibold text-absoluteDark underline underline-offset-2">
+          Learn more
+        </Link>
+      </p>
+    </section>
+  );
 
-            <div className="mb-8 border rounded-xl p-6">
-              <h2 className="text-xl font-semibold mb-4">Your trip</h2>
-              <div className="grid grid-cols-2 gap-6">
-                <div>
-                  <h3 className="font-semibold mb-1">Dates</h3>
-                  <p>
-                    {date.from.toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      timeZone: "UTC",
-                    })}{" "}
-                    -{" "}
-                    {date.to?.toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                      timeZone: "UTC",
-                    })}
-                  </p>
-                </div>
-                <div>
-                  <h3 className="font-semibold mb-1">Guests</h3>
-                  <p>
-                    {guests ?? "—"} guest{guests !== 1 ? "s" : ""}
-                  </p>
-                </div>
+  const sheets = (
+    <>
+      <StayDatesSheet
+        open={datesOpen}
+        onOpenChange={setDatesOpen}
+        value={{ from: localDay(date.from), to: localDay(date.to) }}
+        booked={bookedNights}
+        loading={bookedLoading}
+        pricePerNight={propertyPrice}
+        onSave={(r) => applyStay({ checkin: r.from, checkout: r.to })}
+      />
+      <BookingSheet
+        open={guestsOpen}
+        onOpenChange={setGuestsOpen}
+        title="Guests"
+        footer={
+          <div className="flex items-center justify-between gap-4">
+            <button type="button" className={textButtonCls} onClick={() => setGuestsOpen(false)}>
+              Cancel
+            </button>
+            <button type="button" className={darkButtonCls} onClick={() => applyStay({ guests: draftGuests })}>
+              Save
+            </button>
+          </div>
+        }
+        bodyClassName="py-5"
+      >
+        <GuestSteppers
+          guests={draftGuests}
+          max={property?.guests}
+          onChange={(key, value) => setDraftGuests((g) => ({ ...g, [key]: Math.max(key === "adults" ? 1 : 0, value) }))}
+          size="lg"
+        />
+      </BookingSheet>
+      <BookingSheet
+        open={showPriceBreakdown}
+        onOpenChange={setShowPriceBreakdown}
+        title="Price breakdown"
+        bodyClassName="py-5"
+      >
+        <dl className="space-y-4 text-[15px]">
+          <div className="flex justify-between gap-4">
+            <dt>
+              {nightsText(totals.nights)} · {formatStayRange(date.from, date.to, { short: true, utc: true })}
+            </dt>
+            <dd className="tabular-nums">{money(totals.subtotal)}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt>Service fee</dt>
+            <dd className="tabular-nums">{money(totals.serviceFee)}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt>Taxes</dt>
+            <dd className="tabular-nums">{money(totals.nightlytax)}</dd>
+          </div>
+          <div className="flex justify-between gap-4 border-t border-gray-200 pt-4 font-semibold">
+            <dt>Total (INR)</dt>
+            <dd className="tabular-nums">{money(totals.total)}</dd>
+          </div>
+        </dl>
+      </BookingSheet>
+    </>
+  );
+
+  const header = (title) => (
+    <div className="mb-6 flex items-center gap-3 md:mb-10">
+      <button
+        type="button"
+        onClick={goBack}
+        aria-label="Back"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-absoluteDark transition-[background-color,transform] duration-150 hover:bg-gray-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen motion-reduce:active:scale-100"
+      >
+        <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+      </button>
+      <h1 className="font-bricolage text-[26px] font-semibold leading-tight text-absoluteDark md:text-[32px]">{title}</h1>
+    </div>
+  );
+
+  const pageCls = "mx-auto max-w-[1120px] px-5 pb-28 pt-24 font-poppins text-absoluteDark sm:px-6 md:pb-16 md:pt-32 lg:px-10 me-fade-in";
+  const gridCls = "grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-16 xl:gap-24";
+
+  // Signed out: Airbnb's "Review and continue". The whole stay and its total
+  // (taxes included) before the guest is asked to sign in; Continue signs in
+  // and comes back here as "Confirm and pay".
+  if (!isAuth) {
+    return (
+      <div className={pageCls}>
+        {header("Review and continue")}
+        <div className={gridCls}>
+          <aside className="lg:order-2">
+            <div className="lg:sticky lg:top-28">{summaryCard}</div>
+          </aside>
+          <div className="min-w-0 lg:order-1">
+            <section className="pb-8">
+              <h2 className="font-bricolage text-[22px] font-semibold">Log in or sign up to book</h2>
+              <p className="mt-2 text-[15px] leading-6 text-graphite">
+                You&apos;ll check your details and pay in the next step. You won&apos;t be charged yet.
+              </p>
+              <button
+                type="button"
+                onClick={() => goToLogin(router, currentPath())}
+                disabled={checkoutBlocked !== null}
+                className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-primaryGreen px-6 font-bricolage text-base font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 hover:bg-brightGreen active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-stone disabled:shadow-none motion-reduce:active:scale-100 sm:max-w-[400px]"
+              >
+                {checkoutBlocked ?? "Continue"}
+              </button>
+            </section>
+            <div className="border-t border-gray-200">{policySection}</div>
+          </div>
+        </div>
+        {sheets}
+      </div>
+    );
+  }
+
+  return (
+    <div className={pageCls}>
+      {header("Confirm and pay")}
+      <div className={gridCls}>
+        <aside className="lg:order-2">
+          <div className="lg:sticky lg:top-28">{summaryCard}</div>
+        </aside>
+        <div className="min-w-0 divide-y divide-gray-200 lg:order-1">
+          <section className="pb-8">
+            <h2 className="font-bricolage text-[22px] font-semibold">Check-in details</h2>
+            <div className="mt-4 grid grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-gray-50 p-4">
+                <p className="text-sm text-stone">Check-in</p>
+                <p className="mt-1 font-semibold">{formatTime12h(property?.checkinTime)}</p>
               </div>
-              <br />
-              <hr />
-              <div className="mb-2 pt-8">
-                <h2 className="text-xl font-semibold mb-4">Check-in details</h2>
-                <div className="grid grid-cols-2 gap-6">
-                  <div>
-                    <h3 className="font-semibold mb-1">Check-in</h3>
-                    <p>{formatTime12h(property?.checkinTime)}</p>
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-1">Check-out</h3>
-                    <p>{formatTime12h(property?.checkoutTime)}</p>
-                  </div>
-                </div>
+              <div className="rounded-2xl bg-gray-50 p-4">
+                <p className="text-sm text-stone">Check-out</p>
+                <p className="mt-1 font-semibold">{formatTime12h(property?.checkoutTime)}</p>
               </div>
             </div>
+          </section>
 
-            <div className="mb-8 border-b pb-8">
-              <h2 className="text-xl font-semibold mb-4">House rules</h2>
-              <ul className="space-y-2">
-                {propertyHouseRules.map((rule, index) => (
-                  <li key={index} className="flex items-start">
-                    <Check className="h-5 w-5 mr-2 text-green-600 shrink-0 mt-0.5" />
+          {houseRules.length ? (
+            <section className="py-8">
+              <h2 className="font-bricolage text-[22px] font-semibold">House rules</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {houseRules.map((rule, index) => (
+                  <li key={`${rule}-${index}`} className="flex items-start gap-2 text-[15px] text-graphite">
+                    <Check className="mt-0.5 h-5 w-5 shrink-0 text-primaryGreen" aria-hidden="true" />
                     <span>{rule}</span>
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
+          ) : null}
 
-            <div className="mb-8 border-b pb-8">
-              <h2 className="text-xl font-semibold mb-4">
-                Cancellation policy
-              </h2>
-              <p className="text-gray-700">
-                This property has {found} cancellation policy.
-                {/* {property?.cancellationPolicy}
-                {date.from.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                })}{" "}
-                and get a full refund, minus the first night and service fee. */}
-              </p>
-              <Link
-                href="/cancellation-policy"
-                className="px-0 text-black font-medium underline mt-2"
+          {policySection}
+
+          <section className="py-8">
+            <h2 className="font-bricolage text-[22px] font-semibold">Ground rules</h2>
+            <p className="mt-2 text-[15px] leading-6 text-graphite">
+              We ask every guest to remember a few simple things about what
+              makes a great guest.
+            </p>
+            <ul className="mt-4 space-y-2 text-[15px] text-graphite">
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-primaryGreen" aria-hidden="true" />
+                <span>Follow the house rules</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-primaryGreen" aria-hidden="true" />
+                <span>Treat your Host&apos;s home like your own</span>
+              </li>
+            </ul>
+          </section>
+
+          <section className="pt-8">
+            <h2 className="font-bricolage text-[22px] font-semibold">Proceed to payment</h2>
+            <p className="mt-2 text-[15px] leading-6 text-graphite">You&apos;ll be directed to Razorpay to complete payment.</p>
+            {paymentIssue && (
+              <div
+                ref={paymentIssueRef}
+                role="alert"
+                tabIndex={-1}
+                aria-labelledby="payment-issue-title"
+                className="mt-4 scroll-mt-24 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 me-fade-in outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               >
-                Learn more
-              </Link>
-            </div>
-
-            <div className="mb-8 border-b pb-8">
-              <h2 className="text-xl font-semibold mb-4">Ground rules</h2>
-              <p className="text-gray-700">
-                We ask every guest to remember a few simple things about what
-                makes a great guest.
-              </p>
-              <ul className="mt-4 space-y-2">
-                <li className="flex items-start">
-                  <Check className="h-5 w-5 mr-2 text-green-600 shrink-0 mt-0.5" />
-                  <span>Follow the house rules</span>
-                </li>
-                <li className="flex items-start">
-                  <Check className="h-5 w-5 mr-2 text-green-600 shrink-0 mt-0.5" />
-                  <span>Treat your Host's home like your own</span>
-                </li>
-              </ul>
-            </div>
-            {showGuestModal && (
-              <GuestModal onClose={() => setShowGuestModal(false)}>
-                <div className="flex justify-between items-center p-6 border-b">
-                  {guestSaving ? (
-                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center">
-                      <div className="flex flex-col items-center gap-3">
-                        <div className="min-h-screen flex items-center justify-center">
-                          <div className="h-20 w-20 animate-spin rounded-full border-b-2 border-current"></div>
-                        </div>
-                        <p className="text-white text-sm">
-                          Saving guest details...
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <h2 className="text-xl font-semibold">
-                        Guest Information
-                      </h2>
-                      <button
-                        onClick={() => setShowGuestModal(false)}
-                        className="text-gray-500 hover:text-gray-700"
-                      >
-                        <svg
-                          className="w-6 h-6"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M6 18L18 6M6 6l12 12"
-                          />
-                        </svg>
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                <div className="p-6">
-                  {/* Adults section */}
-                  <span className=" pb-6 flex">
-                    <span className="text-red-500 pr-2">Note: </span> Enter
-                    names as per Government ID
-                  </span>
-                  <p className="-mt-4 pb-4 text-xs text-gray-500">
-                    <span className="text-red-500" aria-hidden="true">*</span>{" "}
-                    Required fields
-                  </p>
-                  {guestData.adults.length > 0 && (
-                    <div className="mb-6">
-                      <h3 className="text-lg font-medium mb-4">
-                        Adults ({adults})
-                      </h3>
-                      {guestData.adults.map((adult, index) => (
-                        <div
-                          // key={index}
-                          key={`adult-${index}`}
-                          className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4"
-                        >
-                          <div>
-                            <label className="block text-sm font-medium mb-1">
-                              {index === 0
-                                ? "Primary Guest Name"
-                                : `Adult ${index + 1} Name`}
-                              <span className="text-red-500" aria-hidden="true"> *</span>
-                            </label>
-                            <input
-                              type="text"
-                              value={adult.name}
-                              onChange={(e) =>
-                                updateGuestData(
-                                  "adults",
-                                  index,
-                                  "name",
-                                  e.target.value,
-                                )
-                              }
-                              className={`w-full p-2 border rounded ${
-                                formErrors[`adult-name-${index}`]
-                                  ? "border-red-500"
-                                  : "border-gray-300"
-                              }`}
-                              placeholder="Full name"
-                              readOnly={index === 0} // Make first adult name read-only
-                            />
-                            {index === 0 && (
-                              <p className="text-xs text-gray-500 mt-1">
-                                User Name cannot be edited
-                              </p>
-                            )}
-                            {formErrors[`adult-name-${index}`] && (
-                              <p className="text-red-500 text-xs mt-1">
-                                {formErrors[`adult-name-${index}`]}
-                              </p>
-                            )}
-                          </div>
-                          <div>
-                            <label className="block text-sm font-medium mb-1">
-                              Age
-                              <span className="text-red-500" aria-hidden="true"> *</span>
-                            </label>
-                            <input
-                              type="number"
-                              min="18"
-                              max="130"
-                              value={adult.age}
-                              onChange={(e) =>
-                                updateGuestData(
-                                  "adults",
-                                  index,
-                                  "age",
-                                  // parseInt(e.target.value) || 13
-                                  e.target.value === ""
-                                    ? ""
-                                    : parseInt(e.target.value, 10),
-                                )
-                              }
-                              className={`w-full p-2 border rounded ${
-                                formErrors[`adult-age-${index}`]
-                                  ? "border-red-500"
-                                  : "border-gray-300"
-                              }`}
-                              readOnly={index === 0}
-                            />
-                            {formErrors[`adult-age-${index}`] && (
-                              <p className="text-red-500 text-xs mt-1">
-                                {formErrors[`adult-age-${index}`]}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Children section */}
-                  {guestData.children.length > 0 && (
-                    <div className="mb-6">
-                      <h3 className="text-lg font-medium mb-4">
-                        Children ({children})
-                      </h3>
-                      {guestData.children.map((child, index) => (
-                        <div
-                          key={index}
-                          className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4"
-                        >
-                          <div>
-                            <label className="block text-sm font-medium mb-1">
-                              Child {index + 1} Name
-                              <span className="text-red-500" aria-hidden="true"> *</span>
-                            </label>
-                            <input
-                              type="text"
-                              value={child.name}
-                              onChange={(e) =>
-                                updateGuestData(
-                                  "children",
-                                  index,
-                                  "name",
-                                  e.target.value,
-                                )
-                              }
-                              className={`w-full p-2 border rounded ${
-                                formErrors[`child-name-${index}`]
-                                  ? "border-red-500"
-                                  : "border-gray-300"
-                              }`}
-                              placeholder="Full name"
-                            />
-                            {formErrors[`child-name-${index}`] && (
-                              <p className="text-red-500 text-xs mt-1">
-                                {formErrors[`child-name-${index}`]}
-                              </p>
-                            )}
-                          </div>
-                          <div>
-                            <label className="block text-sm font-medium mb-1">
-                              Age
-                              <span className="text-red-500" aria-hidden="true"> *</span>
-                            </label>
-                            <input
-                              type="number"
-                              min="3"
-                              max="17"
-                              value={child.age}
-                              onChange={(e) =>
-                                updateGuestData(
-                                  "children",
-                                  index,
-                                  "age",
-                                  // parseInt(e.target.value) || 2
-                                  e.target.value === ""
-                                    ? ""
-                                    : parseInt(e.target.value, 10),
-                                )
-                              }
-                              className={`w-full p-2 border rounded ${
-                                formErrors[`child-age-${index}`]
-                                  ? "border-red-500"
-                                  : "border-gray-300"
-                              }`}
-                            />
-                            {formErrors[`child-age-${index}`] && (
-                              <p className="text-red-500 text-xs mt-1">
-                                {formErrors[`child-age-${index}`]}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex justify-end p-6 border-t">
-                  <button
-                    onClick={() => setShowGuestModal(false)}
-                    className="mr-4 px-4 py-2 text-gray-600 hover:text-gray-800"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleConfirmGuestInfo}
-                    disabled={guestSaving}
-                    className="px-6 py-2 bg-primaryGreen text-white rounded hover:bg-brightGreen disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    Confirm
-                  </button>
-                </div>
-              </GuestModal>
-            )}
-            {/* {showGuestModal && (
-              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                <div className=" bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-                 
-                </div>
-              </div>
-            )} */}
-            <div className="mb-8">
-              {paymentIssue && (
-                <div
-                  ref={paymentIssueRef}
-                  role="alert"
-                  tabIndex={-1}
-                  aria-labelledby="payment-issue-title"
-                  className="mb-4 scroll-mt-24 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 me-fade-in outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-                >
-                  <div className="flex gap-3">
-                    <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" aria-hidden="true" />
-                    <div className="min-w-0 space-y-2">
-                      <p id="payment-issue-title" className="font-semibold">
-                        {paymentIssue.kind === "rejected"
-                          ? "We couldn't confirm this payment"
-                          : "Payment received — your booking isn't confirmed yet"}
-                      </p>
+                <div className="flex gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" aria-hidden="true" />
+                  <div className="min-w-0 space-y-2">
+                    <p id="payment-issue-title" className="font-semibold">
+                      {paymentIssue.kind === "rejected"
+                        ? "We couldn't confirm this payment"
+                        : "Payment received — your booking isn't confirmed yet"}
+                    </p>
+                    <p>
+                      {paymentIssue.kind === "rejected"
+                        ? "Please don't pay again. If money left your account, contact us with the payment ID below and we'll resolve it."
+                        : "Your payment went through, but we couldn't confirm the booking just now. Please don't pay again — we're still confirming it and will email you. It will then show in My bookings."}
+                      {paymentIssue.kind === "session" && " Your sign-in has expired, so sign in again to see it."}
+                    </p>
+                    {paymentIssue.paymentId && (
                       <p>
-                        {paymentIssue.kind === "rejected"
-                          ? "Please don't pay again. If money left your account, contact us with the payment ID below and we'll resolve it."
-                          : "Your payment went through, but we couldn't confirm the booking just now. Please don't pay again — we're still confirming it and will email you. It will then show in My bookings."}
-                        {paymentIssue.kind === "session" && " Your sign-in has expired, so sign in again to see it."}
+                        Payment ID:{" "}
+                        <span className="select-all break-all font-mono text-xs">{paymentIssue.paymentId}</span>
                       </p>
-                      {paymentIssue.paymentId && (
-                        <p>
-                          Payment ID:{" "}
-                          <span className="select-all break-all font-mono text-xs">{paymentIssue.paymentId}</span>
-                        </p>
-                      )}
-                      <div className="flex flex-wrap gap-x-5 font-medium md:gap-y-1 md:pt-1">
-                        <Link href="/manage-bookings" className="inline-flex min-h-[44px] items-center rounded text-primaryGreen underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:min-h-[24px]">
-                          My bookings
-                        </Link>
-                        <a
-                          href={`mailto:info@majesticescape.in?subject=${encodeURIComponent(`Payment ${paymentIssue.paymentId} — booking not confirmed`)}`}
-                          className="inline-flex min-h-[44px] items-center rounded text-primaryGreen underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:min-h-[24px]"
-                        >
-                          Email info@majesticescape.in
-                        </a>
-                        <Link href="/help-center" className="inline-flex min-h-[44px] items-center rounded text-primaryGreen underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:min-h-[24px]">
-                          Help centre
-                        </Link>
-                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-x-5 font-medium md:gap-y-1 md:pt-1">
+                      <Link href="/manage-bookings" className="inline-flex min-h-[44px] items-center rounded text-primaryGreen underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:min-h-[24px]">
+                        My bookings
+                      </Link>
+                      <a
+                        href={`mailto:info@majesticescape.in?subject=${encodeURIComponent(`Payment ${paymentIssue.paymentId} — booking not confirmed`)}`}
+                        className="inline-flex min-h-[44px] items-center rounded text-primaryGreen underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:min-h-[24px]"
+                      >
+                        Email info@majesticescape.in
+                      </a>
+                      <Link href="/help-center" className="inline-flex min-h-[44px] items-center rounded text-primaryGreen underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:min-h-[24px]">
+                        Help centre
+                      </Link>
                     </div>
                   </div>
                 </div>
-              )}
-              <Button
-                onClick={async () => {
-                  await fetchForm();
-                }}
-                disabled={summaryRoute || ban || checkoutBlocked !== null || confirmingPayment || paymentIssue !== null}
-                aria-busy={confirmingPayment || undefined}
-                className="w-full h-12 text-base bg-primaryGreen hover:bg-brightGreen"
-              >
-                {ban ? (
-                  "You are banned from platform. Check your email"
-                ) : confirmingPayment ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
-                    Confirming your payment…
-                  </>
-                ) : paymentIssue ? (
-                  "Payment received"
-                ) : (
-                  (checkoutBlocked ?? `Pay ${formatINR(totals.total)}`)
-                )}
-              </Button>
-              <div className="flex items-center justify-center px-4 mt-2 lg:mt-0">
-                {property.bookingType.manual ? (
-                  <p className="flex text-sm md:text-center vertical-align:middle md:pl-2 lg:pl-0 lg:mt-4 text-gray-500">
-                    {" "}
-                    <img
-                      src="/images/clock.png"
-                      alt="Info"
-                      className="h-5 pr-2 md:pr-2 lg:pr-0"
-                    />{" "}
-                    This booking requires host approval..
-                  </p>
-                ) : (
-                  <p className="flex text-sm md:text-center vertical-align:middle md:pl-2 lg:pl-0 lg:mt-4 text-gray-500">
-                    <img
-                      src="/images/flash.png"
-                      alt="Info"
-                      className="h-5 pr-2 md:pr-2 lg:pr-0"
-                    />{" "}
-                    Instant booking available. No host approval required.
-                  </p>
-                )}
               </div>
-            </div>
-          </div>
-
-          <div className="lg:sticky lg:top-16 self-start">
-            <Card className="border rounded-xl shadow-lg">
-              <CardHeader className="flex flex-row items-center space-x-4 pb-4">
-                {/* <Image
-                src={propertyImage || "/placeholder.svg"}
-                alt={propertyTitle}
-                width={120}
-                height={120}
-               
-                className="rounded-lg object-cover"
-              /> */}
-                <div>
-                  <p className="text-sm text-gray-500 mb-1">
-                    Entire {property?.propertyType} in{" "}
-                    {property?.address?.city || "Goa"}
-                  </p>
-                  <CardTitle className="text-lg">{propertyTitle}</CardTitle>
-                  {/* <div className="flex items-center mt-2">
-                    <Star className="h-4 w-4 fill-current text-black mr-1" />
-                    <span className="text-sm">
-                      {propertyRating} · {propertyReviews} reviews
-                    </span>
-                  </div> */}
-                </div>
-              </CardHeader>
-              <CardContent className="border-t pt-6">
-                <h3 className="font-medium font-bricolage text-lg mb-4">
-                  Price details
-                </h3>
-                <div className="space-y-4">
-                  <div className="flex justify-between">
-                    <span className="">
-                      {money(propertyPrice)} x {totals.nights}{" "}
-                      night
-                      {totals.nights > 1 ? "s" : ""}
-                    </span>
-                    <span>{money(totals.subtotal)}</span>
-                  </div>
-                  <div className="hidden justify-between">
-                    <span className="">Cleaning fee</span>
-                    <span>{money(totals.cleaningFee)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="">Taxes</span>
-                    <span>{money(totals.taxes)}</span>
-                  </div>
-                </div>
-              </CardContent>
-              <CardFooter className="border-t pt-4">
-                <>
-                  <div className="flex justify-between w-full font-semibold text-lg">
-                    <div>Total (INR)</div>
-                    <div>{money(totals.total)}</div>
-                  </div>
-                </>
-              </CardFooter>
-              <div className="pl-6 pb-8">
-                <span
-                  className="underline cursor-pointer"
-                  onClick={() => setShowPriceBreakdown(true)}
-                >
-                  Price Breakdown
-                </span>
-                {/* <span>{money(totals.taxes)}</span> */}
-              </div>
-            </Card>
-            {showPriceBreakdown && (
-              <PriceBreakdownModal
-                money={money}
-                totals={totals}
-                date={date}
-                onClose={() => setShowPriceBreakdown(false)}
-              />
             )}
-
-            <div className="mt-6 p-4 border rounded-xl">
-              <h3 className="font-semibold mb-4">
-                Your reservation is protected by
-              </h3>
-              <div className="flex items-center gap-2 mb-2">
-                <Check className="h-5 w-5 text-green-600" />
-                <span className="text-sm">Booking Protection Guarantee</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-5 w-5 text-green-600" />
-                <span className="text-sm">24/7 Customer Support</span>
-              </div>
-            </div>
-          </div>
+            <p className="mt-4 flex items-start gap-2 text-sm text-graphite">
+              {property.bookingType?.manual ? (
+                <>
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-stone" aria-hidden="true" />
+                  This booking requires host approval. If the host declines, you get a full refund.
+                </>
+              ) : (
+                <>
+                  <Zap className="mt-0.5 h-4 w-4 shrink-0 text-primaryGreen" aria-hidden="true" />
+                  Instant booking available. No host approval required.
+                </>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetchForm();
+              }}
+              disabled={summaryRoute || ban || checkoutBlocked !== null || confirmingPayment || paymentIssue !== null}
+              aria-busy={confirmingPayment || undefined}
+              className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-primaryGreen px-6 py-3 font-bricolage text-base font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 hover:bg-brightGreen active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-stone disabled:shadow-none disabled:active:scale-100 motion-reduce:active:scale-100 sm:max-w-[400px]"
+            >
+              {ban ? (
+                "You are banned from platform. Check your email"
+              ) : confirmingPayment ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
+                  Confirming your payment…
+                </>
+              ) : paymentIssue ? (
+                "Payment received"
+              ) : (
+                (checkoutBlocked ?? `Pay ${formatINR(totals.total)}`)
+              )}
+            </button>
+          </section>
         </div>
       </div>
-    );
-  }
+
+      <BookingSheet
+        open={showGuestModal}
+        // Not closable while the booking is being created (the payment window opens next).
+        onOpenChange={(open) => {
+          if (!open && guestSaving) return;
+          setShowGuestModal(open);
+        }}
+        variant="full"
+        largeTitle
+        history={false}
+        title="Who's coming?"
+        subtitle="Enter names as they appear on a government ID."
+        // Razorpay opened its window from here: leave focus to it.
+        onCloseAutoFocus={(e) => {
+          if (document.documentElement.classList.contains("razorpay-lock")) e.preventDefault();
+        }}
+        footer={
+          <div className="flex items-center justify-between gap-4">
+            <button type="button" className={textButtonCls} disabled={guestSaving} onClick={() => setShowGuestModal(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmGuestInfo}
+              disabled={guestSaving}
+              aria-busy={guestSaving || undefined}
+              className="inline-flex h-12 min-w-[180px] items-center justify-center rounded-full bg-primaryGreen px-6 font-bricolage text-base font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-brightGreen active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-80 motion-reduce:active:scale-100"
+            >
+              {guestSaving ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
+                  Preparing payment…
+                </>
+              ) : (
+                "Continue to payment"
+              )}
+            </button>
+          </div>
+        }
+        bodyClassName="pb-6 pt-2"
+      >
+        <fieldset disabled={guestSaving} className="min-w-0 space-y-8">
+          <p className="text-xs text-stone">
+            <span className="text-red-600" aria-hidden="true">*</span> Required
+          </p>
+          {guestData.adults.length > 0 && (
+            <div>
+              <h3 className="text-base font-semibold">Adults ({adults})</h3>
+              <div className="mt-3 space-y-5">
+                {guestData.adults.map((adult, index) => (
+                  <GuestFields
+                    key={`adult-${index}`}
+                    id={`adult-${index}`}
+                    nameLabel={index === 0 ? "Primary guest" : `Adult ${index + 1}`}
+                    name={adult.name}
+                    age={adult.age}
+                    minAge={18}
+                    maxAge={130}
+                    readOnly={index === 0}
+                    readOnlyHint={index === 0 ? "From your profile" : null}
+                    nameError={formErrors[`adult-name-${index}`]}
+                    ageError={formErrors[`adult-age-${index}`]}
+                    onName={(v) => updateGuestData("adults", index, "name", v)}
+                    onAge={(v) => updateGuestData("adults", index, "age", v)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          {guestData.children.length > 0 && (
+            <div>
+              <h3 className="text-base font-semibold">Children ({children})</h3>
+              <div className="mt-3 space-y-5">
+                {guestData.children.map((child, index) => (
+                  <GuestFields
+                    key={`child-${index}`}
+                    id={`child-${index}`}
+                    nameLabel={`Child ${index + 1}`}
+                    name={child.name}
+                    age={child.age}
+                    minAge={3}
+                    maxAge={17}
+                    nameError={formErrors[`child-name-${index}`]}
+                    ageError={formErrors[`child-age-${index}`]}
+                    onName={(v) => updateGuestData("children", index, "name", v)}
+                    onAge={(v) => updateGuestData("children", index, "age", v)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </fieldset>
+      </BookingSheet>
+      {sheets}
+    </div>
+  );
+}
+
+const inputCls = (bad) =>
+  `h-12 w-full rounded-xl border bg-white px-3 text-base text-absoluteDark outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-gray-400 focus:border-absoluteDark focus:ring-1 focus:ring-absoluteDark read-only:bg-gray-50 read-only:text-graphite disabled:opacity-70 ${
+    bad ? "border-red-500 ring-1 ring-red-500" : "border-gray-400"
+  }`;
+
+// One guest's name + age (checkout's guest details). Labels and errors are
+// tied to their fields for screen readers.
+function GuestFields({ id, nameLabel, name, age, minAge, maxAge, readOnly = false, readOnlyHint = null, nameError, ageError, onName, onAge }) {
   return (
-    <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-      You are not authorized to access this page. &nbsp;{" "}
-      <LoginLink>
-        <u>
-          <b>Click Here</b>
-        </u>
-      </LoginLink>
-      &nbsp; to log in now to access.
+    <div className="grid grid-cols-[minmax(0,1fr)_88px] gap-3">
+      <div className="min-w-0">
+        <label htmlFor={`${id}-name`} className="mb-1 block text-sm font-medium text-graphite">
+          {nameLabel} name<span className="text-red-600" aria-hidden="true"> *</span>
+        </label>
+        <input
+          id={`${id}-name`}
+          type="text"
+          autoComplete={readOnly ? "name" : "off"}
+          value={name}
+          onChange={(e) => onName(e.target.value)}
+          readOnly={readOnly}
+          required
+          aria-invalid={nameError ? true : undefined}
+          aria-describedby={nameError ? `${id}-name-error` : readOnlyHint ? `${id}-name-hint` : undefined}
+          placeholder="Full name"
+          className={inputCls(!!nameError)}
+        />
+        {nameError ? (
+          <p id={`${id}-name-error`} className="mt-1 text-xs text-red-600">
+            {nameError}
+          </p>
+        ) : readOnlyHint ? (
+          <p id={`${id}-name-hint`} className="mt-1 text-xs text-stone">
+            {readOnlyHint}
+          </p>
+        ) : null}
+      </div>
+      <div>
+        <label htmlFor={`${id}-age`} className="mb-1 block text-sm font-medium text-graphite">
+          Age<span className="text-red-600" aria-hidden="true"> *</span>
+        </label>
+        <input
+          id={`${id}-age`}
+          type="number"
+          inputMode="numeric"
+          min={minAge}
+          max={maxAge}
+          value={age}
+          onChange={(e) => onAge(e.target.value === "" ? "" : parseInt(e.target.value, 10))}
+          readOnly={readOnly}
+          required
+          aria-invalid={ageError ? true : undefined}
+          aria-describedby={ageError ? `${id}-age-error` : undefined}
+          className={`${inputCls(!!ageError)} no-spinner`}
+        />
+        {ageError ? (
+          <p id={`${id}-age-error`} className="mt-1 text-xs text-red-600">
+            {ageError}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -1945,22 +1836,20 @@ export default function BookPage() {
 
 function BookingPageSkeleton() {
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <Skeleton className="h-10 w-32 mb-6" />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div>
-          <Skeleton className="h-10 w-64 mb-6" />
-          <Skeleton className="h-32 w-full mb-6 rounded-xl" />
-          <Skeleton className="h-32 w-full mb-6" />
-          <Skeleton className="h-48 w-full mb-6" />
-          <Skeleton className="h-32 w-full mb-6" />
-          <Skeleton className="h-32 w-full mb-6" />
-          <Skeleton className="h-14 w-full mb-2" />
-          <Skeleton className="h-4 w-48 mx-auto" />
+    <div className="mx-auto max-w-[1120px] px-5 pb-28 pt-24 sm:px-6 md:pt-32 lg:px-10" aria-busy="true">
+      <div className="mb-6 flex items-center gap-3 md:mb-10">
+        <Skeleton className="h-10 w-10 rounded-full" />
+        <Skeleton className="h-8 w-56" />
+      </div>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-16 xl:gap-24">
+        <div className="lg:order-2">
+          <Skeleton className="h-[420px] w-full rounded-3xl" />
         </div>
-        <div>
-          <Skeleton className="h-[400px] w-full mb-6 rounded-xl" />
-          <Skeleton className="h-32 w-full rounded-xl" />
+        <div className="space-y-8 lg:order-1">
+          <Skeleton className="h-28 w-full rounded-2xl" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-12 w-full max-w-[400px] rounded-full" />
         </div>
       </div>
     </div>
