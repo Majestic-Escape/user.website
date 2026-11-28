@@ -8,12 +8,26 @@ import * as React from "react";
 import { differenceInCalendarMonths, startOfMonth, startOfToday } from "date-fns";
 import { Loader2 } from "lucide-react";
 import StayCalendar from "@/components/search/stay-calendar";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { BookingSheet } from "@/components/booking/booking-sheet";
+import { BookingSheet, darkButtonCls, textButtonCls } from "@/components/booking/booking-sheet";
 import { formatINR } from "@/lib/format";
 import { acceptablePick, formatStayDay, formatStayRange, hasBookedNight, isFullRange, nightsOf, nightsText, stayDayDisabled, type StayRange } from "@/lib/booking/stay-dates";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+// From 768 px, read at first render (this sheet renders nothing until opened,
+// so there is no server markup to disagree with): no phone layout flashing
+// for a frame in the desktop dialog.
+function useWide() {
+  const query = "(min-width: 768px)";
+  const [wide, setWide] = React.useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  React.useEffect(() => {
+    const mq = window.matchMedia(query);
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
 // The stay page renders on the server too, where useLayoutEffect warns.
 const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 // Opening cost scales with the months on screen (each day cell is DOM the
@@ -21,12 +35,6 @@ const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : Rea
 const FIRST_MONTHS = 3;
 const MORE_MONTHS = 3;
 const MAX_MONTHS = 24;
-
-export const darkButtonCls =
-  "inline-flex h-12 items-center justify-center rounded-xl bg-absoluteDark px-6 text-base font-semibold text-white transition-[background-color,transform,opacity] duration-150 [@media(hover:hover)]:hover:bg-black active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-30 disabled:active:scale-100 motion-reduce:active:scale-100";
-
-export const textButtonCls =
-  "inline-flex min-h-[40px] items-center rounded-lg px-2 text-sm font-semibold text-absoluteDark underline underline-offset-2 transition-colors [@media(hover:hover)]:hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen disabled:cursor-not-allowed disabled:text-gray-300 disabled:no-underline disabled:hover:bg-transparent";
 
 export default function StayDatesSheet({
   open,
@@ -36,6 +44,7 @@ export default function StayDatesSheet({
   loading,
   pricePerNight,
   onSave,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,13 +54,15 @@ export default function StayDatesSheet({
   /** null: no price on the listing ("Price on request") */
   pricePerNight: number | null;
   onSave: (range: { from: Date; to: Date }) => void;
+  /** focus target on close when the opener was replaced */
+  returnFocus?: () => HTMLElement | null;
 }) {
   const [draft, setDraft] = React.useState<StayRange>(value);
   const [months, setMonths] = React.useState(FIRST_MONTHS);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   // From 768 px it is a dialog: two months side by side with arrows (Airbnb
   // desktop); phones get the stacked months under a fixed weekday row.
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useWide();
   // The months mount one frame after the sheet: opening a dialog makes the
   // browser restyle the whole page a few times (focus, scroll lock), and the
   // ~100 nodes per month made each of those passes slower. The sheet is
@@ -63,12 +74,16 @@ export default function StayDatesSheet({
       return;
     }
     let inner = 0;
+    const show = () => setMonthsReady(true);
     const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => setMonthsReady(true));
+      inner = requestAnimationFrame(show);
     });
+    // a tab or engine that pauses frames (hidden page, some headless runs) still gets its months
+    const fallback = window.setTimeout(show, 120);
     return () => {
       cancelAnimationFrame(outer);
       cancelAnimationFrame(inner);
+      window.clearTimeout(fallback);
     };
   }, [open]);
 
@@ -118,6 +133,7 @@ export default function StayDatesSheet({
       open={open}
       onOpenChange={onOpenChange}
       variant="full"
+      returnFocus={returnFocus}
       size={wide ? "wide" : "default"}
       largeTitle
       title={title}

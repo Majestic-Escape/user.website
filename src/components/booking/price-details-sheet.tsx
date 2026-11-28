@@ -81,7 +81,7 @@ export default function PriceDetailsSheet({
           label="Dates"
           value={full ? formatStayRange(range.from, range.to, { short: true }) : "Add dates"}
           action={
-            <button type="button" className={chipCls} onClick={onChangeDates}>
+            <button type="button" className={chipCls} onClick={onChangeDates} aria-label={full ? "Change dates" : "Add dates"}>
               {full ? "Change" : "Add"}
             </button>
           }
@@ -91,7 +91,7 @@ export default function PriceDetailsSheet({
             label="Guests"
             value={bookingGuestSummary(guests)}
             action={
-              <button type="button" className={chipCls} aria-expanded={editGuests} onClick={() => setEditGuests((v) => !v)}>
+              <button type="button" className={chipCls} aria-expanded={editGuests} aria-label={editGuests ? "Done with guests" : "Change guests"} onClick={() => setEditGuests((v) => !v)}>
                 {editGuests ? "Done" : "Change"}
               </button>
             }

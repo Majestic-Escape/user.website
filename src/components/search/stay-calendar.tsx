@@ -83,7 +83,9 @@ export default function StayCalendar({
         ),
         day: cn(
           "rounded-full text-sm font-medium text-absoluteDark transition-shadow duration-150 hover:ring-1 hover:ring-inset hover:ring-absoluteDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen",
-          list ? "h-[44px] w-[44px]" : "h-10 w-10",
+          // list: as wide as the column allows, up to 44 px (7 × 44 + padding
+          // would overflow phones narrower than ~353 px)
+          list ? "aspect-square w-full max-w-[44px]" : "h-10 w-10",
         ),
         day_selected: "bg-absoluteDark text-white hover:bg-absoluteDark hover:text-white focus-visible:ring-offset-2",
         day_range_start: "day-range-start",

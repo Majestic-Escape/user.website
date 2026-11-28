@@ -11,8 +11,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import MediaImage, { PHOTO_PLACEHOLDER } from "@/components/ui/media-image";
-import { BookingSheet } from "@/components/booking/booking-sheet";
-import StayDatesSheet, { darkButtonCls, textButtonCls } from "@/components/booking/stay-dates-sheet";
+import dynamic from "next/dynamic";
+import { BookingSheet, darkButtonCls, textButtonCls } from "@/components/booking/booking-sheet";
 import GuestSteppers, { bookingGuestSummary } from "@/components/booking/guest-steppers";
 import { chipCls, SummaryRow } from "@/components/booking/price-details-sheet";
 import { bookedSet, formatStayRange, nightsText } from "@/lib/booking/stay-dates";
@@ -46,6 +46,9 @@ import {
 } from "@/lib/api/property";
 import { verifyWithRetry } from "@/lib/payment-verify";
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+// "Change dates" is a rare step here: its calendar (react-day-picker) loads on
+// the first open instead of with every checkout.
+const StayDatesSheet = dynamic(() => import("@/components/booking/stay-dates-sheet"), { ssr: false });
 
 // Function to fetch property data
 // Checkout dates arrive as YYYY-MM-DD. They are validated calendar-safely
@@ -330,6 +333,8 @@ function BookPageContent() {
   });
   const [showPriceBreakdown, setShowPriceBreakdown] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
+  // mounted from the first open on (keeps its closing animation afterwards)
+  const [datesUsed, setDatesUsed] = useState(false);
   const [guestsOpen, setGuestsOpen] = useState(false);
   const [draftGuests, setDraftGuests] = useState({ adults: 1, children: 0, infants: 0 });
   const [formErrors, setFormErrors] = useState({});
@@ -647,6 +652,7 @@ function BookPageContent() {
           resolve(true);
         };
         script.onerror = () => {
+          script.remove(); // the next visit to checkout tries again
           resolve(false);
         };
         document.body.appendChild(script);
@@ -1304,6 +1310,8 @@ function BookPageContent() {
     ? bookingGuestSummary({ adults, children, infants })
     : "Guest details in this link are invalid";
   const stayDates = formatStayRange(date.from, date.to, { utc: true });
+  // Paid (or being confirmed): what is shown must stay what was paid for.
+  const stayLocked = confirmingPayment || paymentIssue !== null;
 
   const goBack = () => {
     // a shared link has nothing to go back to: the listing instead
@@ -1335,20 +1343,32 @@ function BookPageContent() {
           label="Dates"
           value={stayDates}
           action={
-            <button type="button" className={chipCls} onClick={() => setDatesOpen(true)} aria-haspopup="dialog">
-              Change
-            </button>
+            stayLocked ? null : (
+              <button
+                type="button"
+                className={chipCls}
+                onClick={() => {
+                  setDatesUsed(true);
+                  setDatesOpen(true);
+                }}
+                aria-haspopup="dialog"
+                aria-label="Change dates"
+              >
+                Change
+              </button>
+            )
           }
         />
         <SummaryRow
           label="Guests"
           value={guestLine}
           action={
-            hasValidGuests ? (
+            hasValidGuests && !stayLocked ? (
               <button
                 type="button"
                 className={chipCls}
                 aria-haspopup="dialog"
+                aria-label="Change guests"
                 onClick={() => {
                   setDraftGuests({ adults, children, infants });
                   setGuestsOpen(true);
@@ -1408,6 +1428,7 @@ function BookPageContent() {
 
   const sheets = (
     <>
+      {datesUsed ? (
       <StayDatesSheet
         open={datesOpen}
         onOpenChange={setDatesOpen}
@@ -1417,6 +1438,7 @@ function BookPageContent() {
         pricePerNight={propertyPrice}
         onSave={(r) => applyStay({ checkin: r.from, checkout: r.to })}
       />
+      ) : null}
       <BookingSheet
         open={guestsOpen}
         onOpenChange={setGuestsOpen}

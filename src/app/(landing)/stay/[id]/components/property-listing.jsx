@@ -53,12 +53,13 @@ export default function PropertyListing({
     setPerNightPrice(propertyDetails?.basePrice);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, propertyDetails?.basePrice]);
-  // Leaving the stay page: the phone bar must not show this stay's dates or
-  // reserve link on the next one before it sets its own.
+  // Leaving the stay page: the phone bar must not show this stay's price,
+  // dates or reserve link on the next one before it sets its own.
   useEffect(
     () => () => {
       setModalCheckDate({ from: undefined, to: undefined });
       setBookingQuery(null);
+      setPerNightPrice("");
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],

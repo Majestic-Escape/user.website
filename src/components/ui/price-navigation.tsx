@@ -25,6 +25,9 @@ export function PriceNavigation() {
   // Listings without a basePrice show "Price on request" and cannot be
   // reserved from this bar (never ₹NaN / ₹0).
   const perNight = parseFiniteNumber(perNightPrice);
+  // "" = the stay page has not published its price yet (server HTML, first
+  // paint): say nothing rather than "Price on request" for a priced stay.
+  const priceKnown = perNightPrice !== "";
   const range = { from: modalCheckDate?.from, to: modalCheckDate?.to };
   const hasDates = isFullRange(range);
   const nights = nightsOf(range);
@@ -32,18 +35,23 @@ export function PriceNavigation() {
   // The booking widget publishes the query; dates in it must be the ones shown here.
   const ready = hasDates && !!propertyId && !!bookingQuery?.checkin;
   const href = ready ? checkoutPathFor(propertyId, bookingQuery) : null;
-  const openDates = () => setOpenStayDates(true);
+  // Before the stay's booking widget is up (listing still loading) a tap would
+  // only queue a sheet that pops open later by itself: ignore it.
+  const live = !!propertyId;
+  const openDates = () => live && setOpenStayDates(true);
   return (
     <div data-price-nav className="md:hidden font-poppins fixed bottom-0 inset-x-0 z-50 bg-white border-t border-gray-200 pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto flex h-24 max-w-lg items-center justify-between gap-3 px-5">
         <button
           type="button"
-          onClick={hasDates ? () => setOpenPriceModal(true) : openDates}
+          onClick={hasDates && live ? () => setOpenPriceModal(true) : openDates}
           aria-haspopup="dialog"
           className="-mx-2 min-w-0 rounded-xl px-2 py-1 text-left text-absoluteDark transition-colors active:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
         >
           <span className="block truncate text-base font-semibold">
-            {perNight === null ? (
+            {!priceKnown ? (
+              "\u00a0"
+            ) : perNight === null ? (
               "Price on request"
             ) : hasDates ? (
               <span className="underline underline-offset-2">{formatINR(perNight * nights)}</span>
@@ -55,13 +63,15 @@ export function PriceNavigation() {
             )}
           </span>
           <span className="mt-0.5 block truncate text-xs text-graphite">
-            {hasDates && range.from && range.to
+            {!priceKnown
+              ? "\u00a0"
+              : hasDates && range.from && range.to
               ? `For ${nightsText(nights)} · ${formatStayRange(range.from, range.to, { short: true })}`
               : "Add dates for prices"}
           </span>
         </button>
         <div className="flex shrink-0 flex-col items-center gap-1">
-          {perNight === null ? (
+          {priceKnown && perNight === null ? (
             <button type="button" disabled className={cn(pillCls, "cursor-not-allowed bg-gray-200 text-stone shadow-none active:scale-100")}>
               Price on request
             </button>

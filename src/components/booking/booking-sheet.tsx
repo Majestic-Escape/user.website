@@ -36,6 +36,8 @@ export type BookingSheetProps = {
   largeTitle?: boolean;
   onOpenAutoFocus?: (e: Event) => void;
   onCloseAutoFocus?: (e: Event) => void;
+  /** where focus goes on close when the opener is gone (e.g. replaced by Reserve) */
+  returnFocus?: () => HTMLElement | null;
   /** "wide": room for two months side by side from 768 px */
   size?: "default" | "wide";
   /** false: no history entry (Back leaves the page). For a sheet that hands
@@ -43,6 +45,12 @@ export type BookingSheetProps = {
   history?: boolean;
   children: React.ReactNode;
 };
+
+export const darkButtonCls =
+  "inline-flex h-12 items-center justify-center rounded-xl bg-absoluteDark px-6 text-base font-semibold text-white transition-[background-color,transform,opacity] duration-150 [@media(hover:hover)]:hover:bg-black active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-30 disabled:active:scale-100 motion-reduce:active:scale-100";
+
+export const textButtonCls =
+  "inline-flex min-h-[40px] items-center rounded-lg px-2 text-sm font-semibold text-absoluteDark underline underline-offset-2 transition-colors [@media(hover:hover)]:hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen disabled:cursor-not-allowed disabled:text-gray-300 disabled:no-underline disabled:hover:bg-transparent";
 
 export const closeButtonCls =
   "flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-absoluteDark transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-gray-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen motion-reduce:active:scale-100";
@@ -61,6 +69,7 @@ export function BookingSheet({
   largeTitle = false,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  returnFocus,
   history = true,
   size = "default",
   children,
@@ -68,6 +77,20 @@ export function BookingSheet({
   const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
   useBackToClose(open && history, close);
   useOverlayFlag(open);
+  // Radix returns focus only to a Dialog.Trigger; these sheets open from
+  // plain buttons, so the opener is remembered here (keyboard users land
+  // back where they were instead of at the top of the page).
+  const opener = React.useRef<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (open) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }, [open]);
+  const restoreFocus = (e: Event) => {
+    onCloseAutoFocus?.(e);
+    if (e.defaultPrevented) return; // the caller decided (e.g. Razorpay has it)
+    e.preventDefault();
+    const el = opener.current?.isConnected ? opener.current : (returnFocus?.() ?? null);
+    el?.focus({ preventScroll: true });
+  };
   const full = variant === "full";
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -83,13 +106,13 @@ export function BookingSheet({
           // no description element → no dangling aria-describedby (Radix warns otherwise)
           {...(subtitle ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={onOpenAutoFocus}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={restoreFocus}
           // spring-like settle in, quick ease-in out (iOS sheet feel)
           style={{ animationTimingFunction: open ? "cubic-bezier(0.32, 0.72, 0, 1)" : "cubic-bezier(0.4, 0, 1, 1)" }}
           className={cn(
             "fixed z-[1005] flex flex-col bg-white font-poppins text-absoluteDark outline-none",
             full
-              ? "inset-x-0 top-0 h-[var(--visible-vh)]"
+              ? "inset-x-0 top-0 h-[var(--visible-vh)] pb-[env(safe-area-inset-bottom)]"
               : "inset-x-0 bottom-0 max-h-[calc(var(--visible-vh)-16px)] rounded-t-[28px] shadow-[0_-8px_28px_rgba(0,0,0,0.18)] pb-[env(safe-area-inset-bottom)]",
             // from 768 px: a centred dialog
             "md:inset-0 md:m-auto md:h-fit md:max-h-[min(88vh,860px)] md:rounded-3xl md:pb-0 md:shadow-[0_8px_28px_rgba(0,0,0,0.28)]",

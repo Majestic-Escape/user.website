@@ -20,7 +20,8 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import StayCalendar from "@/components/search/stay-calendar";
 import GuestSteppers, { bookingGuestSummary, type BookingGuestKey, type BookingGuests } from "@/components/booking/guest-steppers";
 import PriceDetailsSheet from "@/components/booking/price-details-sheet";
-import StayDatesSheet, { darkButtonCls, textButtonCls } from "@/components/booking/stay-dates-sheet";
+import StayDatesSheet from "@/components/booking/stay-dates-sheet";
+import { darkButtonCls, textButtonCls } from "@/components/booking/booking-sheet";
 import { useAuth } from "@/contexts/AuthContext";
 import { checkoutPathFor } from "@/lib/auth-return";
 import { recordBookingInterest } from "@/lib/booking/booking-interest";
@@ -256,8 +257,10 @@ export default function BookingWidget({
   const filename = propertyImages?.[0]?.split("/").pop() ?? "";
   const disabledDay = useMemo(() => stayDayDisabled(range, booked, focus), [range.from, range.to, booked, focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const checkin = full ? format(range.from as Date, "yyyy-MM-dd") : undefined;
-  const checkout = full ? format(range.to as Date, "yyyy-MM-dd") : undefined;
+  // A range that got booked meanwhile is not published as a checkout link: the
+  // phone bar then offers "Check availability" (the date sheet says why).
+  const checkin = full && !clash ? format(range.from as Date, "yyyy-MM-dd") : undefined;
+  const checkout = full && !clash ? format(range.to as Date, "yyyy-MM-dd") : undefined;
   // What checkout reads; the phone bar's Reserve uses it too (AuthContext).
   const query = useMemo(
     () => ({
@@ -422,7 +425,7 @@ export default function BookingWidget({
                 ref={guestsButtonRef}
                 type="button"
                 aria-expanded={guestsOpen}
-                aria-controls="stay-guests-panel"
+                aria-controls={guestsOpen ? "stay-guests-panel" : undefined}
                 onClick={() => setGuestsOpen((v) => !v)}
                 className={fieldCls("flex items-center justify-between gap-3 rounded-b-xl", guestsOpen)}
               >
@@ -541,6 +544,7 @@ export default function BookingWidget({
           onDateSelect(r);
           setOpenStayDates(false);
         }}
+        returnFocus={() => document.querySelector<HTMLElement>("[data-price-nav] a, [data-price-nav] button")}
       />
     </>
   );
