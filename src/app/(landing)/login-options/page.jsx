@@ -1,8 +1,12 @@
 import Link from 'next/link'
 import {  User } from 'lucide-react'
+import { SignedInRedirectGate } from "@/hooks/use-signed-in-redirect";
 
 export default function LoginOptions() {
+  // Already signed in (the phone tab bar's Login leads here): on to the
+  // remembered page or home, like the sign-in form after success.
   return (
+    <SignedInRedirectGate fallback="/">
     <div className="font-poppins flex flex-col items-center justify-center min-h-screen px-4 bg-white">
       <div className="text-center">
          <User className="w-8 h-8 mx-auto mb-4 text-gray-400" />
@@ -21,6 +25,7 @@ export default function LoginOptions() {
   
       </div>
     </div>
+    </SignedInRedirectGate>
   )
 }
 
