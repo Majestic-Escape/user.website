@@ -200,6 +200,14 @@ function CardCalendarContent({
       alignOffset={place?.alignOffset ?? 0}
       avoidCollisions={false}
       style={place ? { maxHeight: place.cap } : { opacity: 0 }}
+      // Focus the calendar itself (Tab goes on into it), not today's date:
+      // react-day-picker re-focuses that day without preventScroll, which
+      // scrolled the page when the day sat low in a capped calendar, and a
+      // scroll closes this calendar (seen opening it from "Check availability").
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        contentRef.current?.focus({ preventScroll: true });
+      }}
       // Closed by scrolling: do not pull focus (and the page) back to the date row.
       onCloseAutoFocus={(e) => {
         if (scrolledAway.current) e.preventDefault();
