@@ -6,16 +6,22 @@
 // underneath: they are plain links with aria-current (they used to be tab
 // widgets pointing at panels that don't exist, and on phones an arrow key
 // navigated away), and keyboard focus is visible.
+// Experiences and Services show only while the admin has them switched on
+// (admin Settings; contexts/SiteSectionsContext.tsx); Stays is always there.
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useSiteSections } from "@/contexts/SiteSectionsContext";
+import type { SiteSections } from "@/lib/site-sections";
 
-const CATEGORIES = [
+const CATEGORIES: { label: string; href: string; icon: string; section?: keyof SiteSections }[] = [
   { label: "Stays", href: "/stays", icon: "/images/mobile/gen/house1-140.webp" },
-  { label: "Experiences", href: "/experiences", icon: "/images/mobile/gen/compass-140.webp" },
-  { label: "Services", href: "/services", icon: "/images/mobile/gen/service1-140.webp" },
+  { label: "Experiences", href: "/experiences", icon: "/images/mobile/gen/compass-140.webp", section: "experiences" },
+  { label: "Services", href: "/services", icon: "/images/mobile/gen/service1-140.webp", section: "services" },
 ];
+// one equal column per visible tab (whole class names, for Tailwind)
+const COLS = ["grid-cols-1", "grid-cols-2", "grid-cols-3"];
 
 const isOn = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -29,12 +35,15 @@ const isOn = (pathname: string, href: string) => pathname === href || pathname.s
  */
 export default function CategoryNav({ variant, compact = false }: { variant: "desktop" | "mobile"; compact?: boolean }) {
   const pathname = usePathname() || "";
+  const sections = useSiteSections();
+  const items = CATEGORIES.filter((c) => !c.section || sections[c.section]);
+  const cols = COLS[items.length - 1];
 
   if (variant === "mobile") {
     return (
       <nav aria-label="Categories" className="w-screen" data-compact={compact}>
-        <ul className="grid w-full grid-cols-3 items-center justify-center rounded-none bg-muted p-1 text-muted-foreground">
-          {CATEGORIES.map((c) => {
+        <ul className={cn("grid w-full items-center justify-center rounded-none bg-muted p-1 text-muted-foreground", cols)}>
+          {items.map((c) => {
             const on = isOn(pathname, c.href);
             return (
               <li key={c.href} className="min-w-0">
@@ -81,8 +90,8 @@ export default function CategoryNav({ variant, compact = false }: { variant: "de
 
   return (
     <nav aria-label="Categories" className="w-screen bg-white md:w-full">
-      <ul className="grid w-full grid-cols-3 items-center justify-center rounded-lg bg-muted p-1 font-bricolage text-muted-foreground md:w-full md:max-w-[560px]">
-        {CATEGORIES.map((c) => {
+      <ul className={cn("grid w-full items-center justify-center rounded-lg bg-muted p-1 font-bricolage text-muted-foreground md:w-full md:max-w-[560px]", cols)}>
+        {items.map((c) => {
           const on = isOn(pathname, c.href);
           return (
             <li key={c.href} className="min-w-0">

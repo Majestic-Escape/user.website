@@ -10,6 +10,7 @@ import SubHeading from "@/components/ui/sub-heading";
 import { Car, Utensils, Camera, Scissors } from "lucide-react";
 import { MainTab } from "../../../components/ui/main-tab";
 import { MobileNavbar } from "@/components/stays-mobile-navbar";
+import { requireSection } from "@/lib/server/site-sections";
 const services = [
   {
     title: "Taxi Service",
@@ -47,7 +48,11 @@ const services = [
   },
 ];
 
-export default function Services() {
+// /services exists only while the admin has the Services section switched on
+// (admin Settings); otherwise it is a real 404. Checked here, before anything
+// renders, not in a layout (see ../experiences/page.jsx).
+export default async function Services() {
+  await requireSection("services");
   return (
     <div className="w-full pt-2 pb-16">
       <MobileNavbar />
