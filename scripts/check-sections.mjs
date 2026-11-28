@@ -226,6 +226,35 @@ await check("sitemap.xml leaves switched-off sections out; revalidate accepts th
   for (const no of ["site-sections2", "site", "xsite-sections", "site-sections\n"]) assert.ok(!TAG.test(no), JSON.stringify(no));
 });
 
+await check("no optional section on: no category strip at all, and the phone pages below it move up", () => {
+  const nav = read("src/components/nav/category-nav.tsx");
+  assert.match(nav, /if \(items\.length < 2\) return null;/, "Stays alone draws no strip");
+  const layout = read("src/app/layout.tsx");
+  assert.match(layout, /const noCategories = !sections\.experiences && !sections\.services;/);
+  assert.match(layout, /data-cats=\{noCategories \? "none" : undefined\}/);
+  const css = read("src/app/globals.css");
+  assert.match(css, /@media \(max-width: 767px\) \{\n\s*html\[data-cats="none"\] \.below-phone-cats \{\n\s*margin-top: -83px;/, "phone-only rule");
+  for (const [file, el] of [["src/components/hero-section.jsx", "div"], ["src/app/(stays)/stays/page.jsx", "main"], ["src/components/filter-properties.jsx", "header"]]) {
+    assert.match(read(file), new RegExp(`<${el} className="below-phone-cats `), `${file}: the element right below the phone header`);
+  }
+});
+
+await check("sign-in / sign-up pages send an already signed-in visitor on (decided at load, session confirmed first)", () => {
+  const hook = read("src/hooks/use-signed-in-redirect.tsx");
+  assert.match(hook, /if \(authReady && signedInAtLoad === null\) setSignedInAtLoad\(!!user && !!readStoredToken\(\)\);/, "decided once, at load");
+  assert.match(hook, /await runVerificationOnce\("check-token"/, "shares AuthContext's check");
+  assert.match(hook, /if \(isRecentlyVerified\(token\)\) router\.replace\(destination\(\)\);\n\s*else setSignedInAtLoad\(false\);/, "confirmed -> on, otherwise the form");
+  for (const [file, dest] of [
+    ["src/app/login/components/login-form.jsx", 'takeReturnPath(safeReturnPath(returnUrl) ?? "/")'],
+    ["src/components/register-form.jsx", 'takeReturnPath("/stays")'],
+    ["src/app/host/register/components/register-form.jsx", '"/host/dashboard"'],
+  ]) {
+    const src = read(file);
+    assert.ok(src.includes(`const alreadySignedIn = useSignedInRedirect(() => ${dest});`), `${file} -> ${dest}`);
+    assert.match(src, /if \(alreadySignedIn\) return <SignedInRedirecting \/>;\n\s*return \(/, `${file}: placeholder instead of the form`);
+  }
+});
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exit(1);
