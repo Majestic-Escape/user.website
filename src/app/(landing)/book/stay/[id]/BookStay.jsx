@@ -5,20 +5,18 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { differenceInCalendarDays, format } from "date-fns";
 import { LIVE, PUBLIC } from "@/lib/query-presets";
 import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import MediaImage, { PHOTO_PLACEHOLDER } from "@/components/ui/media-image";
 import dynamic from "next/dynamic";
-import { BookingSheet, darkButtonCls, textButtonCls } from "@/components/booking/booking-sheet";
-import GuestSteppers, { bookingGuestSummary } from "@/components/booking/guest-steppers";
-import { chipCls, SummaryRow } from "@/components/booking/price-details-sheet";
-import { bookedSet, formatStayRange, nightsText } from "@/lib/booking/stay-dates";
+import { chipCls, darkButtonCls, textButtonCls } from "@/components/booking/styles";
+import { SummaryRow } from "@/components/booking/summary-row";
+import { bookingGuestSummary } from "@/lib/booking/guests";
+import { bookedSet, dayKey, formatStayRange, nightsOf, nightsText } from "@/lib/booking/stay-dates";
 import { currentPath, goToLogin } from "@/lib/auth-return";
 import { readStoredToken } from "@/lib/session";
-import { leaveLayersThen } from "@/lib/ui/layers";
 
 import { ArrowLeft, Check, AlertTriangle, Loader2, Clock, Zap } from "lucide-react";
 import Link from "next/link";
@@ -49,6 +47,10 @@ const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 // "Change dates" is a rare step here: its calendar (react-day-picker) loads on
 // the first open instead of with every checkout.
 const StayDatesSheet = dynamic(() => import("@/components/booking/stay-dates-sheet"), { ssr: false });
+// The sheets (Radix Dialog) and the guest steppers load right after the page
+// renders: only a tap opens them.
+const BookingSheet = dynamic(() => import("@/components/booking/booking-sheet").then((m) => m.BookingSheet), { ssr: false });
+const GuestSteppers = dynamic(() => import("@/components/booking/guest-steppers"), { ssr: false });
 
 // Function to fetch property data
 // Checkout dates arrive as YYYY-MM-DD. They are validated calendar-safely
@@ -371,9 +373,9 @@ function BookPageContent() {
   const applyStay = ({ checkin, checkout, guests: nextGuests }) => {
     const next = new URLSearchParams(searchParams.toString());
     if (checkin && checkout) {
-      next.set("checkin", format(checkin, "yyyy-MM-dd"));
-      next.set("checkout", format(checkout, "yyyy-MM-dd"));
-      next.set("nights", String(differenceInCalendarDays(checkout, checkin)));
+      next.set("checkin", dayKey(checkin));
+      next.set("checkout", dayKey(checkout));
+      next.set("nights", String(nightsOf({ from: checkin, to: checkout })));
     }
     if (nextGuests) {
       next.set("adults", String(nextGuests.adults));
@@ -382,11 +384,14 @@ function BookPageContent() {
       next.set("guests", String(nextGuests.adults + nextGuests.children));
     }
     const url = `${window.location.pathname}?${next.toString()}`;
-    leaveLayersThen(() => {
-      setDatesOpen(false);
-      setGuestsOpen(false);
-      window.history.replaceState(null, "", url);
-    });
+    // loaded with the sheets already (they use it), so this resolves at once
+    import("@/lib/ui/layers").then(({ leaveLayersThen }) =>
+      leaveLayersThen(() => {
+        setDatesOpen(false);
+        setGuestsOpen(false);
+        window.history.replaceState(null, "", url);
+      }),
+    );
   };
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("property", property);

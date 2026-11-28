@@ -8,7 +8,8 @@ import * as React from "react";
 import { differenceInCalendarMonths, startOfMonth, startOfToday } from "date-fns";
 import { Loader2 } from "lucide-react";
 import StayCalendar from "@/components/search/stay-calendar";
-import { BookingSheet, darkButtonCls, textButtonCls } from "@/components/booking/booking-sheet";
+import { BookingSheet } from "@/components/booking/booking-sheet";
+import { darkButtonCls, textButtonCls } from "@/components/booking/styles";
 import { formatINR } from "@/lib/format";
 import { acceptablePick, formatStayDay, formatStayRange, hasBookedNight, isFullRange, nightsOf, nightsText, stayDayDisabled, type StayRange } from "@/lib/booking/stay-dates";
 

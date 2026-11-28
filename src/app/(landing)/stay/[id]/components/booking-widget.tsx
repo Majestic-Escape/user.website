@@ -18,10 +18,10 @@ import { ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import StayCalendar from "@/components/search/stay-calendar";
-import GuestSteppers, { bookingGuestSummary, type BookingGuestKey, type BookingGuests } from "@/components/booking/guest-steppers";
-import PriceDetailsSheet from "@/components/booking/price-details-sheet";
-import StayDatesSheet from "@/components/booking/stay-dates-sheet";
-import { darkButtonCls, textButtonCls } from "@/components/booking/booking-sheet";
+import dynamic from "next/dynamic";
+import GuestSteppers from "@/components/booking/guest-steppers";
+import { darkButtonCls, reservePillCls, textButtonCls } from "@/components/booking/styles";
+import { bookingGuestSummary, type BookingGuestKey, type BookingGuests } from "@/lib/booking/guests";
 import { useAuth } from "@/contexts/AuthContext";
 import { checkoutPathFor } from "@/lib/auth-return";
 import { recordBookingInterest } from "@/lib/booking/booking-interest";
@@ -42,6 +42,11 @@ import { formatINR } from "@/lib/format";
 import { leaveLayersThen } from "@/lib/ui/layers";
 import { cn } from "@/lib/utils";
 
+// The phone sheets (Radix Dialog + the stacked calendar) load right after the
+// page renders instead of with it: nothing needs them before a tap.
+const PriceDetailsSheet = dynamic(() => import("@/components/booking/price-details-sheet"), { ssr: false });
+const StayDatesSheet = dynamic(() => import("@/components/booking/stay-dates-sheet"), { ssr: false });
+
 interface BookingWidgetProps {
   propertyId: string;
   propertyImages: Array<string>;
@@ -59,10 +64,6 @@ interface BookingWidgetProps {
   loading: boolean;
 }
 
-// Money action (Reserve): the brand pill. Same look on the card, the phone
-// sheet and the phone bar.
-export const reservePillCls =
-  "inline-flex h-12 w-full items-center justify-center rounded-full bg-primaryGreen px-6 font-bricolage text-base font-semibold text-white shadow-sm transition-[background-color,transform,box-shadow] duration-150 [@media(hover:hover)]:hover:bg-brightGreen [@media(hover:hover)]:hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 motion-reduce:active:scale-100";
 
 // The card calendar overlaps the 63 px date row by this much (as it always has).
 const CARD_SIDE_OFFSET = -70;

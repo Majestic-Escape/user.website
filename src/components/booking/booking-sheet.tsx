@@ -15,6 +15,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBackToClose, useOverlayFlag } from "@/lib/ui/layers";
+import { closeButtonCls } from "@/components/booking/styles";
 
 export type BookingSheetProps = {
   open: boolean;
@@ -46,14 +47,8 @@ export type BookingSheetProps = {
   children: React.ReactNode;
 };
 
-export const darkButtonCls =
-  "inline-flex h-12 items-center justify-center rounded-xl bg-absoluteDark px-6 text-base font-semibold text-white transition-[background-color,transform,opacity] duration-150 [@media(hover:hover)]:hover:bg-black active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-30 disabled:active:scale-100 motion-reduce:active:scale-100";
 
-export const textButtonCls =
-  "inline-flex min-h-[40px] items-center rounded-lg px-2 text-sm font-semibold text-absoluteDark underline underline-offset-2 transition-colors [@media(hover:hover)]:hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen disabled:cursor-not-allowed disabled:text-gray-300 disabled:no-underline disabled:hover:bg-transparent";
 
-export const closeButtonCls =
-  "flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-absoluteDark transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-gray-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen motion-reduce:active:scale-100";
 
 export function BookingSheet({
   open,

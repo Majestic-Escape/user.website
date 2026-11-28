@@ -6,29 +6,15 @@
 // don't count); at most 5 infants. Uses the search's round stepper.
 import { Stepper } from "@/components/search/guest-counter";
 import { cn } from "@/lib/utils";
+import { guestLimit, MAX_INFANTS, type BookingGuestKey, type BookingGuests } from "@/lib/booking/guests";
 
-export type BookingGuests = { adults: number; children: number; infants: number };
-export type BookingGuestKey = keyof BookingGuests;
 
 const ROWS: { key: BookingGuestKey; label: string; hint: string }[] = [
   { key: "adults", label: "Adults", hint: "Age 18+" },
   { key: "children", label: "Children", hint: "Ages 2–12" },
   { key: "infants", label: "Infants", hint: "Under 2" },
 ];
-export const MAX_INFANTS = 5;
 
-/** The listing's guest limit, or null when it has none we can trust. */
-export function guestLimit(max: unknown): number | null {
-  const n = Number(max);
-  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null;
-}
-
-export function bookingGuestSummary(g: BookingGuests): string {
-  const n = g.adults + g.children;
-  const parts = [`${n} guest${n === 1 ? "" : "s"}`];
-  if (g.infants > 0) parts.push(`${g.infants} infant${g.infants === 1 ? "" : "s"}`);
-  return parts.join(", ");
-}
 
 export default function GuestSteppers({
   guests,
