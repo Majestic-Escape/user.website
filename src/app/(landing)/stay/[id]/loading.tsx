@@ -19,7 +19,7 @@ export default function Loading() {
         <div className="me-route-progress h-full w-full bg-primaryGreen" />
       </div>
       {/* phones: the photo strip comes first (components/stay/stay-hero) */}
-      <div aria-hidden="true" className="aspect-[4/3] w-full animate-pulse bg-gray-200 motion-reduce:animate-none md:hidden" />
+      <div aria-hidden="true" data-stay-hero className="aspect-[4/3] w-full animate-pulse bg-gray-200 motion-reduce:animate-none md:hidden" />
       <div aria-hidden="true" className="relative -mt-6 mx-auto max-w-7xl rounded-t-[24px] bg-white px-4 pt-6 sm:px-6 md:mt-0 md:rounded-none md:pt-0 lg:px-8">
         <Skeleton className="mx-auto mb-4 h-7 w-2/3 max-w-lg md:mx-0 lg:mt-4 md:mb-6" />
         <div className="hidden md:block">

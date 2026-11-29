@@ -20,7 +20,6 @@ import { Share } from "lucide-react";
 import { StayHero } from "@/components/stay/stay-hero";
 import { PhotoTour } from "@/components/stay/photo-tour";
 import { useShareStay } from "@/components/stay/share-stay";
-import { MobileNavbar } from "@/components/stays-mobile-navbar";
 import { useAuth } from "@/contexts/AuthContext";
 // Import the skeleton for HostProfile if you want a more granular loading state,
 // but the refactored HostProfile handles its own skeleton.
@@ -261,7 +260,6 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
   if (propertyError) {
     return (
       <div className="min-h-screen flex items-center justify-center pt-32">
-        <MobileNavbar />
         <div className="text-center p-8 bg-red-50 rounded-lg shadow">
           <h2 className="text-2xl font-bold text-red-700 mb-2">
             Error loading property
@@ -385,8 +383,10 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
           onOpenTour={setTourAt}
           onShare={share}
         />
-        {/* phones: a white card over the photos' bottom edge (Airbnb's sheet look) */}
-        <div className="relative z-[1] -mt-6 rounded-t-[24px] bg-white pt-6 md:mt-0 md:rounded-none md:pt-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* phones: a white card over the photos' bottom edge (Airbnb's sheet look).
+            `relative` paints it over the (positioned) hero by DOM order; no z-index,
+            so the booking card inside keeps its own stacking; desktop as before. */}
+        <div className="relative -mt-6 rounded-t-[24px] bg-white pt-6 md:static md:mt-0 md:rounded-none md:pt-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {isPreview ? (
             <p
               role="status"

@@ -83,7 +83,7 @@ export function StayHero({
             aria-label="Photos"
             onKeyDown={onKeyDown}
           >
-            <div className="flex h-full touch-pan-y">
+            <div className="flex h-full touch-pan-y touch-pinch-zoom">
               {images.map((src, i) => (
                 <button
                   key={`${i}-${src}`}

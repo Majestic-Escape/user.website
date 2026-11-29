@@ -2,7 +2,6 @@
 
 import { startTransition, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { MobileNavbar } from "@/components/stays-mobile-navbar";
 
 // Error boundary for the stay page. page.jsx throws when the listing can't be
 // fetched (instead of rendering an error page as a 200, which ISR would cache
@@ -26,8 +25,6 @@ export default function StayError({ error, reset }) {
 
   return (
     <div className="min-h-screen flex items-center justify-center pt-32">
-      {/* stay pages have no layout header on phones (see the stay hero) */}
-      <MobileNavbar />
       <div className="text-center p-8 bg-red-50 rounded-lg shadow">
         <h2 className="text-2xl font-bold text-red-700 mb-2">
           Error loading property

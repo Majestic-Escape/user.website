@@ -4,6 +4,7 @@ import Navbar from "@/components/ui/nav-stays";
 import Oldbar from "@/components/ui/navbar";
 import FooterWrapper from "@/components/footer-wrapper";
 import { BottomNavigation } from "@/components/bottom-navigation";
+import { MobileNavbar } from "@/components/stays-mobile-navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { Toaster } from "sonner";
 import FilterModal from "@/components/ui/modal";
@@ -43,10 +44,17 @@ export default function Layout({ children }) {
           ) : (
             <Oldbar />
           )}
-          {/* Stay pages on phones have no site header: the photos start at the
-              top under the page's own Back / Share (components/stay/stay-hero),
-              like Airbnb's listing page. The price bar hides itself from md up
-              (CSS), so it renders from the first paint. */}
+          {/* Stay pages on phones: the photos start at the top under the page's
+              own Back / Share (components/stay/stay-hero), like Airbnb's listing
+              page, so CSS hides this header while a hero is on the page
+              (globals.css, .stay-phone-header). Unavailable / error / not-found
+              views have no hero and keep it. It and the price bar hide
+              themselves from md up, so both render from the first paint. */}
+          {isStayDetailPage ? (
+            <div className="stay-phone-header">
+              <MobileNavbar />
+            </div>
+          ) : null}
           {/* {children} */}
           <main className={modalFilter ? "md:blur-sm" : ""}>
             {children}
