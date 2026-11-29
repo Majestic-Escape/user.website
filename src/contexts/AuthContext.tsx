@@ -22,7 +22,10 @@ import {
 } from "@/lib/session";
 type User = {
   email: string;
-  // Add other user properties as needed
+  // stored with the session by the login form; read by the nav (Profile, menu)
+  name?: string;
+  firstName?: string;
+  avatar?: string;
 };
 
 // Add types for filter states

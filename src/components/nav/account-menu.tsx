@@ -7,7 +7,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { User } from "lucide-react";
+import { Menu, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,14 +19,17 @@ import { activeHref } from "@/lib/nav/active";
 import { cn } from "@/lib/utils";
 
 export type AccountMenuEntry =
-  | { type: "link"; label: string; href: string; className?: string }
+  // strong: the first group in bold, as in Airbnb's menu
+  | { type: "link"; label: string; href: string; className?: string; strong?: boolean }
   | { type: "separator" }
   | { type: "action"; label: string; onSelect: () => void; tone?: "danger" };
 
 const itemCls =
   "min-h-[40px] cursor-pointer rounded-xl px-3 text-[15px] text-graphite focus:bg-gray-100 focus:text-absoluteDark [@media(pointer:coarse)]:min-h-[44px]";
 
-export default function AccountMenu({ entries, label = "Account menu" }: { entries: AccountMenuEntry[]; label?: string }) {
+// Trigger: Airbnb's pill, a menu icon next to the avatar (the account's
+// initial when known), so it reads as "menu" signed in or out.
+export default function AccountMenu({ entries, label = "Account menu", initial }: { entries: AccountMenuEntry[]; label?: string; initial?: string }) {
   const pathname = usePathname();
   const current = activeHref(
     pathname,
@@ -35,14 +38,14 @@ export default function AccountMenu({ entries, label = "Account menu" }: { entri
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {/* 44 px hit area around the same 34 px avatar circle as before */}
         <button
           type="button"
           aria-label={label}
-          className="group inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+          className="group inline-flex h-[44px] shrink-0 items-center gap-2.5 rounded-full border border-gray-200 bg-white pl-3.5 pr-1.5 text-absoluteDark outline-none transition-[box-shadow,transform] duration-200 [@media(hover:hover)]:hover:shadow-md active:scale-[0.97] data-[state=open]:shadow-md focus-visible:ring-2 focus-visible:ring-primaryGreen motion-reduce:active:scale-100"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-absoluteDark transition-[box-shadow,transform] duration-200 [@media(hover:hover)]:group-hover:shadow-md group-active:scale-95 group-data-[state=open]:shadow-md motion-reduce:group-active:scale-100">
-            <User className="h-6 w-6" aria-hidden="true" />
+          <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
+          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-absoluteDark text-sm font-semibold text-white">
+            {initial ? initial : <User className="h-[18px] w-[18px]" />}
           </span>
         </button>
       </DropdownMenuTrigger>
@@ -61,7 +64,7 @@ export default function AccountMenu({ entries, label = "Account menu" }: { entri
             );
           const on = current === e.href;
           return (
-            <DropdownMenuItem key={e.href + e.label} asChild className={cn(itemCls, on && "font-medium text-primaryGreen", e.className)}>
+            <DropdownMenuItem key={e.href + e.label} asChild className={cn(itemCls, e.strong && "font-semibold text-absoluteDark", on && "font-medium text-primaryGreen", e.className)}>
               <Link href={e.href} aria-current={on ? "page" : undefined}>
                 {e.label}
               </Link>
