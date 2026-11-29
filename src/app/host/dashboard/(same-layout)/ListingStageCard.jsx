@@ -129,8 +129,9 @@ export default function ListingStageCard() {
           {/* Refresh button to manually trigger refetch() */}
           <button
             onClick={() => refetch()}
-            className="p-1 rounded-full hover:bg-gray-200"
+            className="-my-2 -mr-2 flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-gray-200"
             title="Refresh Listing Status"
+            aria-label="Refresh listing status"
           >
             <RefreshCw className="h-4 w-4 text-gray-500" />
           </button>
@@ -140,7 +141,7 @@ export default function ListingStageCard() {
         <p className="text-sm text-stone mb-4">{description}</p>
         <Link
           href={ctaLink}
-          className={`bg-gray-50 border text-sm font-medium py-2 px-4 rounded mt-2 ${color} hover:bg-gray-100`}
+          className={`mt-2 inline-flex min-h-[44px] items-center rounded border bg-gray-50 px-4 text-sm font-medium ${color} hover:bg-gray-100`}
         >
           {ctaText}
         </Link>

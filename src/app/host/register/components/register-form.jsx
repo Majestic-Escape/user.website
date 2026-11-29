@@ -298,7 +298,7 @@ export default function RegisterPage() {
                   href="/host/login"
                   className="text-absoluteDark underline hover:text-gray-700 transition-colors"
                 >
-                  Sign in
+                  Log in
                 </Link>
               </p>
             </TextReveal>

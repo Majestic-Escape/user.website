@@ -426,6 +426,10 @@ const FullCalendarPage = () => {
           </Select>
         ) : null}
       </div>
+      {/* blocking was not discoverable: nothing said the days can be tapped */}
+      {propertyId ? (
+        <p className="-mt-1 mb-4 text-sm text-gray-600">Tap a night to block it. Tap a blocked night to open it again.</p>
+      ) : null}
       {!propertyId ? (
         listingsQuery.isError ? (
           <Card className="p-6 text-center">
@@ -448,9 +452,9 @@ const FullCalendarPage = () => {
       ) : (
       <>
       <Card className="w-full mb-6">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>{format(currentDate, "MMMM yyyy")}</CardTitle>
-          <div>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+          <CardTitle className="whitespace-nowrap text-lg sm:text-2xl">{format(currentDate, "MMMM yyyy")}</CardTitle>
+          <div className="flex shrink-0">
             <Button variant="outline" size="icon" className="h-[44px] w-[44px]" aria-label="Previous month" onClick={handlePrevMonth}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -466,8 +470,8 @@ const FullCalendarPage = () => {
           </div>
         </CardHeader>
         <CardContent className="px-1.5 sm:p-6 sm:pt-0">{renderCalendar()}</CardContent>
-        <CardFooter className="flex justify-between">
-          <div className="flex items-center space-x-4">
+        <CardFooter className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
             <div className="flex items-center">
               <span className="inline-block w-4 h-4 bg-green-500 mr-2"></span>
               <span className="text-sm font-medium">Booked</span>
@@ -477,7 +481,7 @@ const FullCalendarPage = () => {
               <span className="text-sm font-medium">Blocked</span>
             </div>
           </div>
-          <Button onClick={() => setCurrentDate(new Date())}>Today</Button>
+          <Button className="h-[44px]" onClick={() => setCurrentDate(new Date())}>Today</Button>
         </CardFooter>
       </Card>
 

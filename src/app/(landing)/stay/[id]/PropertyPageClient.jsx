@@ -127,6 +127,12 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
     ...PUBLIC,
   });
 
+  // An empty or missing photo entry would be a blank slide in the hero and tour.
+  const photos = useMemo(
+    () => (propertyData?.photos || []).filter((p) => typeof p === "string" && p.trim()),
+    [propertyData?.photos],
+  );
+
   // Who this listing is shown to: the API's access marker, present only for
   // a listing that is not public (with an older API that sends no marker,
   // any non-active status reads as "not available"). null = public listing.
@@ -212,7 +218,7 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
   const [tourAt, setTourAt] = useState(null);
   const { share, sheet: shareSheet } = useShareStay({
     title: propertyData?.title,
-    photo: propertyData?.photos?.[0],
+    photo: photos[0],
   });
   // --- Log states for debugging ---
   // useEffect(() => {
@@ -378,7 +384,7 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
       <main className="min-h-screen md:pt-52 desktop:pt-56 bg-white booking-widget me-fade-in">
         {/* phones: the photos first, edge to edge, under the page's own Back / Share */}
         <StayHero
-          images={propertyData?.photos || []}
+          images={photos}
           loading={isPropertyLoading}
           onOpenTour={setTourAt}
           onShare={share}
@@ -416,14 +422,14 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
           {/* Image Gallery (from 768 px; phones have the hero above) */}
           <div className="hidden md:block">
             <ImageGallery
-              images={propertyData?.photos || []}
+              images={photos}
               isLoading={isPropertyLoading}
               title={propertyData?.title}
               onOpen={setTourAt}
             />
           </div>
           <PhotoTour
-            images={propertyData?.photos || []}
+            images={photos}
             open={tourAt !== null}
             onOpenChange={(o) => {
               if (!o) setTourAt(null);

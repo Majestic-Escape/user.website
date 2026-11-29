@@ -139,6 +139,18 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
 
+      // Pages that showed made-up content (sample reviews, expired coupon
+      // codes, an invented host profile, mock host queries / complaints /
+      // invoices) and that nothing linked to were removed; their URLs land on
+      // the real page for the same job.
+      { source: "/reviews", destination: "/manage-bookings", permanent: false },
+      { source: "/write-a-review", destination: "/manage-bookings", permanent: false },
+      { source: "/offers", destination: "/stays", permanent: false },
+      { source: "/host-profile/:id", destination: "/stays", permanent: false },
+      { source: "/host/dashboard/queries", destination: "/host/dashboard/support", permanent: false },
+      { source: "/host/dashboard/complaints", destination: "/host/dashboard/support", permanent: false },
+      { source: "/host/dashboard/invoices", destination: "/host/dashboard/bookings", permanent: false },
+
       // 1. Redirect www to non-www (HTTPS version)
       {
         source: "/:path*",

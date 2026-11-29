@@ -614,3 +614,7 @@ html[data-msg="off"] .msg-only {
 html:has([data-stay-hero]) .stay-phone-header {
   display: none;
 }
+/* Browsers without :has() get a class from the hero instead (own rule: one unknown selector would drop a shared one). */
+html.stay-hero-on .stay-phone-header {
+  display: none;
+}

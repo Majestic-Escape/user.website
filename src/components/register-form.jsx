@@ -16,7 +16,7 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { useRouter } from "next/navigation";
-import { takeReturnPath } from "@/lib/auth-return";
+import { finishSignIn, takeReturnPath } from "@/lib/auth-return";
 import { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -213,7 +213,7 @@ export default function RegisterPage() {
       login({ email: formData.email });
       toast.success("Registration successful! Welcome aboard.");
       // back to what the guest was doing (checkout, a stay, Trips...), like log in does; it always went to /stays
-      router.push(takeReturnPath("/stays"));
+      finishSignIn(router, takeReturnPath("/stays"));
     } catch (error) {
       console.error("Network error while verifying OTP:", error);
       toast.error("Network error. Please check your internet connection.");
@@ -313,7 +313,7 @@ export default function RegisterPage() {
                   href="/login"
                   className="text-absoluteDark underline hover:text-gray-700 transition-colors"
                 >
-                  Sign in
+                  Log in
                 </Link>
               </p>
             </TextReveal>

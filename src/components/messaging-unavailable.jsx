@@ -20,9 +20,16 @@ export function MessagingUnavailable({ home = "/", homeLabel = "Back to home" })
       </p>
       <Link
         href={home}
-        className="mt-6 inline-flex h-10 items-center rounded-lg bg-primaryGreen px-5 text-sm text-white hover:bg-brightGreen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2"
+        className="mt-6 inline-flex h-[44px] items-center rounded-full bg-primaryGreen px-6 text-sm font-medium text-white hover:bg-brightGreen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2"
       >
         {homeLabel}
+      </Link>
+      {/* somewhere to turn meanwhile (it read as a dead end) */}
+      <Link
+        href={home.startsWith("/host") ? "/host/help-center" : "/help-center"}
+        className="mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-primaryGreen underline underline-offset-2"
+      >
+        Need help now? Visit the Help Centre
       </Link>
     </div>
   );

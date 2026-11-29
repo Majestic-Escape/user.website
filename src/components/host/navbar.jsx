@@ -49,7 +49,7 @@ export default function Navbar() {
         </nav>
         <div className="flex items-center gap-2">
           <Link href="/host/login" className={cn(link, "hidden font-medium text-primaryGreen md:inline-flex")}>
-            Login
+            Log in
           </Link>
           <Link
             href="/host/register"
@@ -64,7 +64,7 @@ export default function Navbar() {
                 <NavSheetLink key={l.href} href={l.href} label={l.label} icon={l.icon} active={current === l.href} />
               ))}
               <NavSheetSeparator />
-              <NavSheetLink href="/host/login" label="Login" icon={LogIn} tone="brand" />
+              <NavSheetLink href="/host/login" label="Log in" icon={LogIn} tone="brand" />
               <NavSheetLink href="/host/register" label="Become a Host" variant="cta" />
             </NavSheet>
           </div>

@@ -12,6 +12,21 @@ import { queryKeys } from "@/lib/query-keys";
 import { readStoredToken } from "@/lib/session";
 import Link from "next/link";
 import { contactInfoErrorFrom, contactInfoErrorFromResponse } from "@/lib/contactInfoError";
+
+// Every "can't review this guest now" state, with a way on (they were bare text).
+const actionCls =
+  "mt-6 inline-flex min-h-[44px] items-center rounded-full bg-primaryGreen px-6 text-sm font-medium text-white transition hover:bg-brightGreen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2";
+function Notice({ title, children, href = "/host/dashboard/bookings", label = "Go to Bookings" }) {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center font-poppins">
+      <h1 className="font-bricolage text-xl font-semibold text-absoluteDark">{title}</h1>
+      {children ? <p className="mt-2 max-w-sm text-sm text-gray-600">{children}</p> : null}
+      <Link href={href} className={actionCls}>
+        {label}
+      </Link>
+    </div>
+  );
+}
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 export default function ReviewGuest() {
@@ -201,39 +216,26 @@ export default function ReviewGuest() {
   }
   if (isBookingError) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24 text-center px-4">
-        We couldn't load this booking. Please refresh, or open the link from
-        your email again.
-      </div>
+      <Notice title="We couldn't load this booking">Please refresh, or open the link from your email again.</Notice>
     );
   }
   const dat = new Date().toLocaleDateString();
   if (!isAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-        You are not authorized to access this page. &nbsp;{" "}
-        <Link href="/login">
-          <u>
-            <b>Click Here</b>
-          </u>
-        </Link>
-        &nbsp; to log in now to access.
-      </div>
+      <Notice title="Log in to review this guest" href="/host/login" label="Log in" />
     );
   }
 
   if (!bookingId && !emailToken) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-        Use valid url link. &nbsp;{" "}
-      </div>
+      <Notice title="This review link isn't complete">
+        Open the link from your email again, or find the booking in Bookings.
+      </Notice>
     );
   }
   if (reviewed) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-        You have already submitted a review for this booking. &nbsp;{" "}
-      </div>
+      <Notice title="You've already reviewed this guest" />
     );
   }
   // if (today < checkoutDate) {

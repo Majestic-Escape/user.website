@@ -471,7 +471,7 @@ export function HostListingsTable({ userEmail }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {/* 44 px on phones, where this menu sits on the listing card (px: the root font is 15 px) */}
-                <Button variant="ghost" className="h-[44px] w-[44px] p-0 md:h-8 md:w-8">
+                <Button variant="ghost" className="h-[44px] w-[44px] p-0 lg:h-8 lg:w-8">
                   <span className="sr-only">Open menu</span>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
@@ -693,7 +693,7 @@ export function HostListingsTable({ userEmail }) {
           </Select>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="ml-auto hidden md:inline-flex">
+              <Button variant="outline" className="ml-auto hidden lg:inline-flex">
                 Columns <ChevronDown className="ml-2 h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -725,9 +725,9 @@ export function HostListingsTable({ userEmail }) {
           listing={selectedListing}
           setOpen={setModalOpen}
         />
-        {/* phones: listing cards (Airbnb's Listings tab), tap to edit; the same
-            actions menu as the table row. The table stays from 768 px. */}
-        <ul className="space-y-3 md:hidden" aria-label="Your listings">
+        {/* phones and tablets: listing cards (Airbnb's Listings tab), tap to edit; the same
+            actions menu as the table row. The table (12 columns) from 1024 px. */}
+        <ul className="space-y-3 lg:hidden" aria-label="Your listings">
           {loading ? (
             Array.from({ length: 3 }).map((_, i) => (
               <li key={i} className="flex items-center gap-3 rounded-xl border border-gray-200 p-3" aria-hidden="true">
@@ -780,7 +780,7 @@ export function HostListingsTable({ userEmail }) {
             </li>
           )}
         </ul>
-        <div className="hidden w-full overflow-x-auto md:block">
+        <div className="hidden w-full overflow-x-auto lg:block">
           <div className="rounded-md border">
             <Table className="w-full table-auto">
               <TableHeader>
