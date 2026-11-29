@@ -155,8 +155,9 @@ export default function LoginForm() {
     }
   };
 
-  const handleVerifyOtp = async () => {
-    if (otp.length !== 6) {
+  // `code`: the 6th digit's onComplete passes it in (state may not have it yet)
+  const handleVerifyOtp = async (code = otp) => {
+    if (code.length !== 6) {
       toast.error("Please enter a complete 6-digit OTP");
       return;
     }
@@ -171,7 +172,7 @@ export default function LoginForm() {
         },
         body: JSON.stringify({
           email: email,
-          otp: otp,
+          otp: code,
           admin: false,
         }),
       });
@@ -335,6 +336,8 @@ export default function LoginForm() {
           <Input
             type="email"
             placeholder="Email"
+            aria-label="Email"
+            autoComplete="email"
             name="email"
             value={email}
             onChange={handleEmailChange}
@@ -347,11 +350,16 @@ export default function LoginForm() {
           <>
             <p className="text-sm text-gray-600">Enter OTP sent to {email}</p>
             <div className="space-y-4">
+              {/* the 6th digit continues by itself (Airbnb); Verify still works */}
               <InputOTP
                 value={otp}
                 onChange={setOtp}
+                onComplete={(code) => {
+                  if (!isLoading) handleVerifyOtp(code);
+                }}
                 maxLength={6}
                 disabled={isLoading}
+                aria-label="6-digit code"
               >
                 <InputOTPGroup>
                   <InputOTPSlot index={0} />

@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Calendar, CalendarX2, ChevronRight, Filter, Star, X } from "lucide-react";
+import { Calendar, CalendarX2, ChevronRight, Filter, Luggage, Star, X } from "lucide-react";
+import LoginLink from "@/components/login-link";
 import MediaImage, { PHOTO_PLACEHOLDER } from "@/components/ui/media-image";
 import {
   Dialog,
@@ -422,7 +423,7 @@ const ManageBookings: React.FC = () => {
       <main className="py-16 md:py-24" aria-busy="true">
         <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           <h1 className="text-2xl font-bricolage text-absoluteDark font-bold">
-            My Booking
+            Trips
           </h1>
           <span className="sr-only" role="status">Loading your bookings…</span>
           <div className="h-10 w-full max-w-lg rounded-md bg-gray-100 animate-pulse motion-reduce:animate-none" />
@@ -828,11 +829,37 @@ const ManageBookings: React.FC = () => {
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("Invoice Data", invoiceData, payment);
   }
+  // Signed out: say what to do (it used to show "No bookings yet", as if the
+  // visitor had none). Log in returns here (LoginLink).
+  if (!userId) {
+    return (
+      <main className="py-16 md:py-24">
+        <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+          <h1 className="text-2xl font-bricolage text-absoluteDark font-bold">Trips</h1>
+          <div className="flex flex-col items-center rounded-xl border border-dashed border-gray-300 px-6 py-12 text-center">
+            <Luggage className="h-10 w-10 text-gray-400" aria-hidden="true" />
+            <h2 className="mt-3 font-bricolage text-lg font-semibold text-absoluteDark">
+              Log in to see your trips
+            </h2>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+              Your upcoming and past stays, with their invoices and details, show up here.
+            </p>
+            <LoginLink className="mt-5 inline-flex min-h-[44px] items-center rounded-full bg-primaryGreen px-8 text-sm font-medium text-white transition hover:bg-brightGreen active:scale-95 motion-reduce:active:scale-100">
+              Log in
+            </LoginLink>
+            <Link href="/stays" className="mt-3 inline-flex min-h-[44px] items-center text-sm font-medium underline underline-offset-2">
+              Explore stays
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="py-16 md:py-24">
       <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         <h1 className="text-2xl font-bricolage text-absoluteDark font-bold">
-          My Booking
+          Trips
         </h1>
 
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">

@@ -71,7 +71,8 @@ export function GSTVerification({ updateFormData, formData, goNext }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    const cleanValue = value.replace(/\s/g, "");
+    // PAN and GSTIN are capitals; phone keyboards type lowercase (a paid check on a wrong-case number fails)
+    const cleanValue = value.replace(/\s/g, "").toUpperCase();
     setGstInfo((prev) => ({ ...prev, [name]: cleanValue }));
   };
 
