@@ -25,7 +25,8 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
-type Row = { label: string; href: string; icon: React.ComponentType<{ className?: string }> };
+// Shared with the host Menu page (components/host/host-menu-hub.tsx).
+export type Row = { label: string; href: string; icon: React.ComponentType<{ className?: string }> };
 
 // Only pages that exist: /account has no security, payments, taxes or privacy pages (they were 404s here).
 const ACCOUNT: Row[] = [{ label: "Personal information", href: "/account/personal-info", icon: User }];
@@ -48,10 +49,10 @@ const MORE: Row[] = [
   { label: "Partners", href: "/partners", icon: Handshake },
 ];
 
-const cardCls =
+export const cardCls =
   "flex items-center gap-4 rounded-2xl bg-white p-5 shadow-[0_6px_20px_rgba(0,0,0,0.10)] ring-1 ring-black/5 transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen motion-reduce:active:scale-100";
 
-function Section({ title, rows }: { title: string; rows: Row[] }) {
+export function Section({ title, rows }: { title: string; rows: Row[] }) {
   return (
     <section className="mt-8">
       <h2 className="font-bricolage text-lg font-semibold text-absoluteDark">{title}</h2>
@@ -75,7 +76,7 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
   );
 }
 
-function Avatar({ name, src }: { name: string; src?: string }) {
+export function Avatar({ name, src }: { name: string; src?: string }) {
   const initial = (name.trim()[0] || "").toUpperCase();
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- profile photos come from the account, any host

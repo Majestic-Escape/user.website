@@ -1,15 +1,29 @@
-import { ChevronRight } from 'lucide-react'
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 
+// The account pages' breadcrumb leads back to the Profile page (the guest tab that lists them), as
+// Airbnb's account pages lead back to their Profile / Account hub.
 export default function AccountHeader() {
   return (
-    <nav className="flex items-center justify-between p-4 border-b">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <p >
-          Account
-        </p>
-        <ChevronRight className="w-4 h-4" />
-        <span className="text-foreground">Personal Info</span>
-      </div>
+    <nav aria-label="Breadcrumb" className="border-b px-4 py-1.5">
+      <ol className="flex items-center gap-1 text-sm">
+        <li>
+          <Link
+            href="/profile"
+            className="inline-flex min-h-[44px] items-center rounded-md px-1 text-stone transition-colors [@media(hover:hover)]:hover:text-absoluteDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+          >
+            Profile
+          </Link>
+        </li>
+        <li aria-hidden="true" className="text-gray-400">
+          <ChevronRight className="h-4 w-4" />
+        </li>
+        <li>
+          <span aria-current="page" className="px-1 font-medium text-absoluteDark">
+            Personal information
+          </span>
+        </li>
+      </ol>
     </nav>
-  )
+  );
 }
