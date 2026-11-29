@@ -115,7 +115,9 @@ export function BookingSheet({
             "motion-reduce:!animate-none",
             // (arbitrary duration/ease values are ambiguous with tailwindcss-animate and
             // get dropped: named durations here, the spring curve in `style`)
-            "data-[state=open]:animate-in data-[state=open]:duration-500 md:data-[state=open]:duration-300",
+            // 300 ms everywhere (was 500 on phones): the curve front-loads the move, so it
+            // reads as instant, quicker than Airbnb's ~410 ms date sheet
+            "data-[state=open]:animate-in data-[state=open]:duration-300",
             "data-[state=closed]:animate-out data-[state=closed]:duration-200",
             full
               ? "data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-8"

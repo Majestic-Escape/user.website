@@ -30,7 +30,16 @@ type Props = {
   layout?: "pages" | "list";
   /** last month that can be shown; null = no limit. Default: 18 months ahead */
   toMonth?: Date | null;
+  /** days that can only end a stay (booking surfaces): "Check-out only" tooltip */
+  checkoutOnly?: (date: Date) => boolean;
 };
+
+// Airbnb-style "Checkout only" bubble above the day, on hover (mouse) or keyboard
+// focus; CSS-generated, so the day button's text stays just its number. Phones
+// get the calendar's note when such a day is tapped as a check-in. Centred, but
+// held inside the calendar on the first/last weekday columns (it was clipped).
+const CHECKOUT_ONLY_CLS =
+  "relative after:pointer-events-none after:absolute after:bottom-[calc(100%+6px)] after:left-1/2 after:z-20 after:-translate-x-1/2 after:whitespace-nowrap after:rounded-lg after:border after:border-gray-200 after:bg-white after:px-2.5 after:py-1 after:text-xs after:font-medium after:text-absoluteDark after:shadow-md after:opacity-0 after:transition-opacity after:duration-150 after:content-['Check-out_only'] [@media(hover:hover)]:hover:after:opacity-100 focus-visible:after:opacity-100 motion-reduce:after:transition-none [td:first-child>&]:after:left-0 [td:first-child>&]:after:translate-x-0 [td:last-child>&]:after:left-auto [td:last-child>&]:after:right-0 [td:last-child>&]:after:translate-x-0";
 
 export default function StayCalendar({
   range,
@@ -41,6 +50,7 @@ export default function StayCalendar({
   disabled = isPastDay,
   layout = "pages",
   toMonth,
+  checkoutOnly,
 }: Props) {
   const today = React.useMemo(() => startOfToday(), []);
   const band = !!(range.from && range.to);
@@ -59,6 +69,7 @@ export default function StayCalendar({
       fromMonth={today}
       toMonth={toMonth === null ? undefined : (toMonth ?? addMonths(today, 18))}
       disabled={disabled}
+      {...(checkoutOnly ? { modifiers: { checkoutOnly }, modifiersClassNames: { checkoutOnly: CHECKOUT_ONLY_CLS } } : {})}
       className={cn("p-0", className)}
       classNames={{
         months: list ? "flex flex-col gap-8" : "flex flex-col gap-6 sm:flex-row sm:gap-8",
