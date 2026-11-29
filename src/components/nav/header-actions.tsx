@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUnreadCount } from "@/contexts/UnreadCountContext";
 import { useMessagingEnabled } from "@/lib/use-messaging-enabled";
 import { UserDropdownMenu } from "@/components/user-dropdown-menu";
+import AccountMenu from "@/components/nav/account-menu";
 import { IconLink } from "@/components/nav/icon-button";
 import { cn } from "@/lib/utils";
 
@@ -58,12 +59,18 @@ export default function HeaderActions({ showBecomeHost = false, className }: { s
             Become a Host
           </Link>
         ) : null}
-        <Link
-          href={{ pathname: "/login", query: returnUrl ? { returnUrl: decodeURIComponent(returnUrl) } : undefined }}
-          className="rounded-3xl bg-primaryGreen px-6 py-1.5 text-base font-medium text-white transition-[background-color,transform] duration-200 [@media(hover:hover)]:hover:bg-brightGreen active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 motion-reduce:active:scale-100"
-        >
-          Login
-        </Link>
+        {/* Airbnb's signed-out menu: Log in / Sign up first, then hosting and help */}
+        <AccountMenu
+          label="Menu"
+          entries={[
+            { type: "link", label: "Log in", href: returnUrl ? `/login?returnUrl=${encodeURIComponent(decodeURIComponent(returnUrl))}` : "/login", strong: true },
+            { type: "link", label: "Sign up", href: "/register" },
+            { type: "separator" },
+            { type: "link", label: "Become a Host", href: "/login" },
+            { type: "link", label: "Help Centre", href: "/help-center" },
+            { type: "link", label: "FAQ", href: "/faq" },
+          ]}
+        />
       </nav>
     );
   }
