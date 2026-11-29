@@ -81,15 +81,17 @@ export default function PropertyListing({
   const hostPhoto = propertyDetails?.host?.profilePicture;
   return (
     <div className="max-w-7xl  mx-auto relative">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-6 px-4 md:px-0">
+      {/* phones: straight under the title (three stacked margins made a 45 px gap; Airbnb 14 px) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:mt-6 px-4 md:px-0">
         <div className="md:col-span-2">
           <div className="border-b pb-6 mb-6">
             {/* Airbnb's order: what and where, the counts, the rating (centred on phones) */}
-            <div className="mt-2 text-center md:mt-6 md:text-left">
-              <h2 className="text-base font-semibold text-absoluteDark md:text-xl">
+            <div className="text-center md:mt-6 md:text-left">
+              {/* phones: Airbnb's two quiet grey lines (14 px); desktop keeps the heading */}
+              <h2 className="text-[14px] leading-[18px] text-stone md:text-xl md:font-semibold md:text-absoluteDark">
                 {placeLine(propertyDetails)}
               </h2>
-              {facts ? <p className="mt-1 text-sm text-stone md:text-base">{facts}</p> : null}
+              {facts ? <p className="text-[14px] leading-[18px] text-stone md:mt-1 md:text-base">{facts}</p> : null}
               {reviewCount > 0 && rating !== null ? (
                 <a
                   href="#reviews"

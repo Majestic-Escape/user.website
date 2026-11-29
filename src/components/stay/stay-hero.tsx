@@ -89,7 +89,9 @@ export function StayHero({
   return (
     <div className="md:hidden" data-stay-hero>
       {/* 4:3, at most 60% of the screen (phones held sideways) */}
-      <div ref={hero} className="relative aspect-[4/3] max-h-[60svh] w-full bg-gray-100">
+      {/* nearly square, as Airbnb's (427 x 406 at 427 px); 4:3 showed ~25% less photo above the sheet than the
+          old inline photo did. At most 60% of the screen (phones held sideways). */}
+      <div ref={hero} className="relative aspect-[20/19] max-h-[60svh] w-full bg-gray-100">
         {loading ? (
           <div className="absolute inset-0 animate-pulse bg-gray-200 motion-reduce:animate-none" aria-hidden="true" />
         ) : n ? (
