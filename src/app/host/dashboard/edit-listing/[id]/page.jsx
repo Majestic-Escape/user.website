@@ -15,7 +15,7 @@ import { MembershipPopup } from "../../add-listing/membership-popup";
 //   DialogTrigger,
 // } from "@/components/ui/dialog";
 import { editSteps } from "../../add-listing/steps/steps";
-import { EditStepIndicator } from "../../add-listing/components/step-indicator";
+import { EditStepIndicator, StepProgressLine } from "../../add-listing/components/step-indicator";
 import { toast } from "sonner";
 import { propertyService } from "@/services/propertyService";
 import { useAuth } from "@/contexts/AuthContext";
@@ -340,6 +340,7 @@ export default function EditListing({ params }) {
         </div>
       </main>
       <footer data-chrome-bar="bottom" className="bg-white w-screen z-10 bottom-0 fixed right-0 left-0 border-t-4 border-t-gray-200 p-4">
+        <StepProgressLine currentStep={currentStep} totalSteps={editSteps.length} />
         <div className="container max-w-7xl mx-auto px-4 flex justify-between items-center">
           <Button
             className="py-5 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"

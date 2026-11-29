@@ -335,9 +335,7 @@ export default function HostProfile({ propertyData }) {
                           propertyData?.host?.profilePicture ||
                           "/placeholder.svg?height=96&width=96"
                         }
-                        alt={`${
-                          propertyData?.host?.firstname || "Host"
-                        } Avatar`}
+                        alt={propertyData?.host?.firstName || "Host"}
                         className="object-cover"
                       />
                       <AvatarFallback>

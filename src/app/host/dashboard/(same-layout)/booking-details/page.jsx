@@ -26,6 +26,8 @@ export default function Page() {
   const [queryData, setQueryData] = useState(null);
   const [isAuth, setIsAuth] = useState(false);
   const [fetchedData, setFetchedData] = useState([]);
+  // A bad or old link, or a failed request, used to leave "Loading..." up forever.
+  const [failed, setFailed] = useState(false);
   const auth = async () => {
     const getLocalData = await localStorage.getItem("token");
     const data = JSON.parse(getLocalData);
@@ -42,6 +44,10 @@ export default function Page() {
       try {
         const getLocalData = await localStorage.getItem("token");
         const data = JSON.parse(getLocalData);
+        if (!/^[0-9a-fA-F]{24}$/.test(bookingId || "")) {
+          setFailed(true);
+          return;
+        }
         if (data) {
           const response = await fetch(`${API_URL}/booking/${bookingId}`, {
             method: "GET",
@@ -50,15 +56,17 @@ export default function Page() {
               "Content-Type": "application/json",
             },
           });
-          if (!response.ok) {
+          const result = response.ok ? await response.json() : null;
+          if (!result?.data) {
+            setFailed(true);
             return;
           }
-          const result = await response.json();
           setFetchedData(result.data);
           return result.data;
         }
       } catch (err) {
         console.error(err);
+        setFailed(true);
       }
     };
 
@@ -68,10 +76,22 @@ export default function Page() {
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("m", fetchedData);
   }
+  if (failed)
+    return (
+      <div className="font-poppins py-16 text-center">
+        <p className="text-lg font-semibold">We couldn&apos;t find this booking</p>
+        <p className="mt-1 text-sm text-gray-600">
+          The link may be incomplete, or the booking is no longer available.
+        </p>
+        <Button asChild className="mt-5 min-h-[44px]">
+          <Link href="/host/dashboard/bookings">Back to bookings</Link>
+        </Button>
+      </div>
+    );
   if (fetchedData.length == 0)
     return (
       <div className="min-h-screen font-poppins pt-24">
-        <p>Loading...</p>
+        <p role="status">Loading...</p>
       </div>
     );
 

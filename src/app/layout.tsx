@@ -4,6 +4,7 @@ import Analytics from "@/components/analytics/google-analytics";
 import { ReactNode } from "react";
 import { Providers } from "@/components/providers";
 import { ChromeAutoHide } from "@/components/chrome-auto-hide";
+import { NavDepth } from "@/lib/nav/back";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { UnreadCountProvider } from "@/contexts/UnreadCountContext";
 import { SiteSectionsProvider } from "@/contexts/SiteSectionsContext";
@@ -149,6 +150,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           </Providers>
         </SiteSectionsProvider>
         <ChromeAutoHide />
+        <NavDepth />
         <Toaster position="top-center" closeButton richColors />
         {EXPLICIT_WIDGET_URL ? (
           <Script src={EXPLICIT_WIDGET_URL} strategy="lazyOnload" />
