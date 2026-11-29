@@ -2,7 +2,6 @@
 
 import { counterpartName } from "@/lib/displayName";
 import { useEffect, useState } from "react";
-import { addDays } from "date-fns";
 
 const capitalize = (s) =>
   typeof s === "string" && s.length ? s[0].toUpperCase() + s.slice(1) : "";
@@ -31,10 +30,8 @@ export default function PropertyListing({
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("isLoading ", isLoading);
   }
-  const [date, setDate] = useState({
-    from: new Date(),
-    to: addDays(new Date(), 1),
-  });
+  // The guest's dates: empty until they pick both ends (no implied "tonight").
+  const [date, setDate] = useState({ from: undefined, to: undefined });
   const [guests, setGuests] = useState({
     adults: Math.min(Number(propertyDetails?.guests) || 1, 2),
     children: 0,
@@ -42,25 +39,11 @@ export default function PropertyListing({
     pets: 0,
   });
 
-  const [showCalendar, setShowCalendar] = useState(false);
-  const [showGuestsDropdown, setShowGuestsDropdown] = useState(false);
   const [showAmenitiesDialog, setShowAmenitiesDialog] = useState(false);
-  const [activation, setActivation] = useState(false);
   const handleDateSelect = (range) => {
-    setDate(range);
-    setActivation(true);
-
-    if (range?.from && range?.to) {
-      setShowCalendar(false);
-    }
+    setDate(range ?? { from: undefined, to: undefined });
   };
-  const {
-    modalCheckDate,
-    setModalCheckDate,
-    modalMobilePrice,
-    setModalMobilePrice,
-    setPerNightPrice,
-  } = useAuth();
+  const { setModalCheckDate, setPerNightPrice, setBookingQuery } = useAuth();
 
   // Sync the shared booking context from an effect — doing it during render
   // updates AuthProvider while this component renders (React warning, and a
@@ -70,6 +53,17 @@ export default function PropertyListing({
     setPerNightPrice(propertyDetails?.basePrice);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, propertyDetails?.basePrice]);
+  // Leaving the stay page: the phone bar must not show this stay's price,
+  // dates or reserve link on the next one before it sets its own.
+  useEffect(
+    () => () => {
+      setModalCheckDate({ from: undefined, to: undefined });
+      setBookingQuery(null);
+      setPerNightPrice("");
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const handleGuestChange = (type, value) => {
     setGuests((prev) => ({
       ...prev,
@@ -77,15 +71,6 @@ export default function PropertyListing({
     }));
   };
 
-  const toggleCalendar = () => {
-    setShowCalendar(!showCalendar);
-    if (showGuestsDropdown) setShowGuestsDropdown(false);
-  };
-
-  const toggleGuestsDropdown = () => {
-    setShowGuestsDropdown(!showGuestsDropdown);
-    if (showCalendar) setShowCalendar(false);
-  };
   const obj = propertyDetails?.bookingType ?? {};
   const manual = Object.keys(obj).filter((key) => obj[key]);
   return (
@@ -163,24 +148,17 @@ export default function PropertyListing({
         <div data-chrome-bar="bottom-sm" className="fixed bottom-0 z-[10] w-[92vw] right-4 md:right-0 md:w-auto  md:sticky md:top-48 md:self-start">
           <BookingWidget
             propertyId={propertyDetails?._id}
-            manual={manual}
             propertyImages={propertyDetails?.photos}
             pricePerNight={propertyDetails?.basePrice}
             checkinTime={propertyDetails?.checkinTime}
             checkoutTime={propertyDetails?.checkoutTime}
             date={date}
             guests={guests}
-            showCalendar={showCalendar}
-            showGuestsDropdown={showGuestsDropdown}
             onDateSelect={handleDateSelect}
             onGuestChange={handleGuestChange}
-            toggleCalendar={toggleCalendar}
-            toggleGuestsDropdown={toggleGuestsDropdown}
             unavailableDates={unavailableDates}
-            activation={activation}
             allowedGuests={propertyDetails?.guests}
             loading={loading}
-            setDate={setDate}
           />
         </div>
         ) : null}

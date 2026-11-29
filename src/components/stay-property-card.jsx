@@ -15,11 +15,12 @@ import {
   CarouselPrevious,
   CarouselApi,
 } from "@/components/ui/carousel";
-import { Heart, MapPin, Share } from "lucide-react";
+import { Heart, MapPin, Share, Star } from "lucide-react";
 import { BookingPopup } from "@/components/booking-popup";
 import { useAuth } from "@/contexts/AuthContext";
 import Link from "next/link";
-import { parseFiniteNumber } from "@/lib/format";
+import { formatINR, parseFiniteNumber } from "@/lib/format";
+import { dotWindow } from "@/lib/ui/dot-window";
 
 // Navigation is done with real <Link> anchors (one behind each photo, one on
 // the text block) instead of a div onClick + router.push: they prefetch when
@@ -42,6 +43,14 @@ export default function StayCard({ property, includeTaxes, priority = false, dis
   const stayHref = `/stay/${property?._id}`;
   // Incomplete listings can arrive without a basePrice; never show ₹NaN.
   const basePrice = parseFiniteNumber(property?.basePrice);
+  // ★ 4.67 (12), like Airbnb's cards; only once a stay has reviews (the listing
+  // keeps both numbers up to date, no extra request).
+  const reviewCount = parseFiniteNumber(property?.reviewCount);
+  const avgRating = parseFiniteNumber(property?.averageRating);
+  const rating =
+    reviewCount && reviewCount > 0 && avgRating && avgRating > 0
+      ? { value: avgRating.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 2 }), count: reviewCount }
+      : null;
   // Some hosts saved the state as the city ("Goa, Goa"); their locality is in
   // the district field then ("Caranzalem, Goa").
   const addr = property?.address || {};
@@ -66,11 +75,6 @@ export default function StayCard({ property, includeTaxes, priority = false, dis
     // Format number in Indian style
     return totalPrice.toLocaleString("en-IN");
   };
-  const formattedPrice = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 2,
-  });
   const openBookingDialog = () => {
     if (user) {
       setIsBookingDialogOpen(true);
@@ -199,35 +203,45 @@ export default function StayCard({ property, includeTaxes, priority = false, dis
           {"New"}
         </div> */}
 
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-          {photos.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={(e) => {
-                e.stopPropagation();
-                api?.scrollTo(idx);
-              }}
-              className={`w-1.5 h-1.5 rounded-full transition-all ${
-                currentImageIndex === idx
-                  ? "bg-white w-4"
-                  : "bg-white/50 hover:bg-white/70"
-              }`}
-            />
-          ))}
-        </div>
+        {/* position dots, not controls: swipe or the arrows move the photos */}
+        {photos.length > 1 ? (
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1">
+            {dotWindow(photos.length, currentImageIndex).map((idx) => (
+              <span
+                key={idx}
+                className={`h-1.5 rounded-full bg-white shadow-[0_0_2px_rgba(0,0,0,0.35)] transition-[width,opacity] duration-200 motion-reduce:transition-none ${
+                  currentImageIndex === idx ? "w-4" : "w-1.5 opacity-60"
+                }`}
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
       <Link
         href={stayHref}
         className="block mt-1 sm:mt-2 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
       >
         <div className="flex items-center justify-between mb-1">
-          <div className="w-full">
-            <h3 className=" mt-1 font-medium  text-graphite w-full overflow-hidden">
-              <span className="block truncate text-ellipsis whitespace-nowrap">
-                {convertToUpperCase(property?.propertyType)} in{" "}
-                {convertToUpperCase(cityShown)}
-              </span>
-            </h3>
+          <div className="w-full min-w-0">
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <h3 className="min-w-0 font-medium text-graphite">
+                <span className="block truncate text-ellipsis whitespace-nowrap">
+                  {convertToUpperCase(property?.propertyType)} in{" "}
+                  {convertToUpperCase(cityShown)}
+                </span>
+              </h3>
+              {rating ? (
+                <span className="flex shrink-0 items-center gap-1 text-sm text-absoluteDark">
+                  <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  <span className="sr-only">Rated</span>
+                  {rating.value}
+                  <span className="text-stone">
+                    ({rating.count}
+                    <span className="sr-only"> {rating.count === 1 ? "review" : "reviews"}</span>)
+                  </span>
+                </span>
+              ) : null}
+            </div>
             <p className="text-sm mb-0.5 flex justify-start gap-x-1 items-center text-stone">
               <MapPin className="w-4 h-auto  inline-block mr-1 align-middle hover:text-stone text-stone" />
               <span className="text-stone text-sm truncate">
@@ -240,9 +254,7 @@ export default function StayCard({ property, includeTaxes, priority = false, dis
             </p>
             <p className="text-gray-600">
               <span className="text-absoluteDark text-base font-semibold">
-                {basePrice === null
-                  ? "Price on request"
-                  : formattedPrice.format(basePrice)}
+                {basePrice === null ? "Price on request" : formatINR(basePrice)}
                 &nbsp;
               </span>
               {/* <Link href={`/stay/${property?._id}`}> */}

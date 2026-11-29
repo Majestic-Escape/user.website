@@ -13,7 +13,8 @@
     "check:hero": "node scripts/check-hero.mjs",
     "check:related": "node scripts/check-related.mjs",
     "check:payment": "node scripts/check-payment.mjs",
-    "check:sections": "node scripts/check-sections.mjs"
+    "check:sections": "node scripts/check-sections.mjs",
+    "check:booking": "node scripts/check-booking.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
