@@ -420,7 +420,7 @@ export default function ReviewSection({ reviews, isLoading, error, property }) {
         </h2>
         <Link
           href="/manage-bookings"
-          className="shrink-0 rounded-lg border border-absoluteDark px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-absoluteDark px-4 text-sm font-semibold transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
         >
           Write a review
         </Link>

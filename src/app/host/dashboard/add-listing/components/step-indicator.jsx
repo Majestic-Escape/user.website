@@ -22,12 +22,12 @@ export function EditStepIndicator({ currentStep, totalSteps, onStepClick }) {
         const isCompleted = index <= currentStep;
 
         return (
-          // 24 px tall to hit (WCAG 2.5.8); the bar inside stays 4 px
+          // 24 px tall to hit (WCAG 2.5.8; px: the root font is 15 px); the bar inside stays 4 px
           <button
             key={index}
             type="button"
             onClick={() => onStepClick(index)}
-            className="group flex h-6 flex-1 min-w-[4px] max-w-8 cursor-pointer items-center"
+            className="group flex h-[24px] flex-1 min-w-[4px] max-w-8 cursor-pointer items-center"
             aria-label={`Go to step ${index + 1}`}
             aria-current={index === currentStep ? "step" : undefined}
           >

@@ -173,8 +173,9 @@ export default function RegisterPage() {
   };
 
   // Handles OTP verification
-  const handleVerifyOtp = async () => {
-    if (otp.length !== 6) {
+  // `code`: the 6th digit's onComplete passes it in (state may not have it yet)
+  const handleVerifyOtp = async (code = otp) => {
+    if (code.length !== 6) {
       toast.error("Please enter a complete 6-digit OTP");
       return;
     }
@@ -189,7 +190,7 @@ export default function RegisterPage() {
         },
         body: JSON.stringify({
           email: formData.email,
-          otp: otp,
+          otp: code,
         }),
       });
 
@@ -324,6 +325,7 @@ export default function RegisterPage() {
                   <Input
                     type="text"
                     placeholder="Legal first name"
+                    autoComplete="given-name"
                     value={formData.firstName}
                     onChange={handleInputChange("firstName")}
                     className="w-full text-sm h-10 bg-white px-4"
@@ -341,6 +343,7 @@ export default function RegisterPage() {
                   <Input
                     type="text"
                     placeholder="Legal last name"
+                    autoComplete="family-name"
                     value={formData.lastName}
                     onChange={handleInputChange("lastName")}
                     className="w-full text-sm h-10 bg-white px-4"
@@ -400,6 +403,8 @@ export default function RegisterPage() {
                   <div className="md:flex-auto">
                     <Input
                       type="email"
+
+                      autoComplete="email"
                       placeholder="Email"
                       value={formData.email}
                       onChange={handleInputChange("email")}
@@ -421,6 +426,10 @@ export default function RegisterPage() {
                       </div>
                       <Input
                         type="tel"
+
+                        autoComplete="tel-national"
+
+                        inputMode="numeric"
                         placeholder="Phone"
                         value={formData.phoneNumber}
                         onChange={handleInputChange("phoneNumber")}
@@ -462,6 +471,10 @@ export default function RegisterPage() {
               <InputOTP
                 value={otp}
                 onChange={setOtp}
+                onComplete={(code) => {
+                  if (!isLoading) handleVerifyOtp(code);
+                }}
+                aria-label="6-digit code"
                 maxLength={6}
                 disabled={isLoading}
               >

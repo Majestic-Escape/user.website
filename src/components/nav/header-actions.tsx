@@ -55,7 +55,8 @@ export default function HeaderActions({ showBecomeHost = false, className }: { s
     return (
       <nav aria-label="Account" className={cn("ml-auto hidden items-center gap-2 md:flex", navClassName)}>
         {showBecomeHost ? (
-          <Link href="/login" className={cn(textLink, "hidden text-base text-absoluteDark lg:inline-flex")}>
+          // the host landing first (Airbnb's "Airbnb your home"); it was /login, a dead end for someone new
+          <Link href="/hosting" className={cn(textLink, "hidden text-base text-absoluteDark lg:inline-flex")}>
             Become a Host
           </Link>
         ) : null}
@@ -66,7 +67,7 @@ export default function HeaderActions({ showBecomeHost = false, className }: { s
             { type: "link", label: "Log in", href: returnUrl ? `/login?returnUrl=${encodeURIComponent(decodeURIComponent(returnUrl))}` : "/login", strong: true },
             { type: "link", label: "Sign up", href: "/register" },
             { type: "separator" },
-            { type: "link", label: "Become a Host", href: "/login" },
+            { type: "link", label: "Become a Host", href: "/hosting" },
             { type: "link", label: "Help Centre", href: "/help-center" },
             { type: "link", label: "FAQ", href: "/faq" },
           ]}
