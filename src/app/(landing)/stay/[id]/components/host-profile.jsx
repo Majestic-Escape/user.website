@@ -330,28 +330,16 @@ export default function HostProfile({ propertyData }) {
                     {" "}
                     {/* Keep this relative container */}
                     <Avatar className="w-24 h-24 border-2 border-white shadow-sm mx-auto">
-                      <AvatarImage
-                        src={
-                          propertyData?.host?.profilePicture ||
-                          "/placeholder.svg?height=96&width=96"
-                        }
-                        alt={`${
-                          propertyData?.host?.firstname || "Host"
-                        } Avatar`}
-                        className="object-cover"
-                      />
-                      <AvatarFallback>
-                        {propertyData?.host
-                          ? (
-                              propertyData?.host?.firstName +
-                              propertyData?.host?.firstName
-                            )
-                              .split(" ")
-                              .map((part) => part[0])
-                              .join("")
-                              .toUpperCase()
-                              .substring(0, 2)
-                          : "H"}
+                      {/* photo, else the same green initial as the "Hosted by" row (was a grey silhouette) */}
+                      {propertyData?.host?.profilePicture ? (
+                        <AvatarImage
+                          src={propertyData.host.profilePicture}
+                          alt={propertyData?.host?.firstName || "Host"}
+                          className="object-cover"
+                        />
+                      ) : null}
+                      <AvatarFallback className="bg-primaryGreen text-3xl font-semibold text-white">
+                        {(typeof propertyData?.host?.firstName === "string" && propertyData.host.firstName.trim()[0]?.toUpperCase()) || "H"}
                       </AvatarFallback>
                     </Avatar>
                     {/* Display badge only once */}
@@ -415,7 +403,7 @@ export default function HostProfile({ propertyData }) {
                 {/* Only show Message host button if not own listing */}
                 {!isOwnListing && messagingOn && (
                   <Button
-                    className="w-full bg-primaryGreen hover:bg-brightGreen font-normal text-white rounded-lg text-sm"
+                    className="min-h-[44px] w-full bg-primaryGreen hover:bg-brightGreen font-normal text-white rounded-lg text-sm"
                     onClick={messageHost}
                   >
                     <MessageCircle className="w-4 h-4 mr-2" />

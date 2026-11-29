@@ -601,6 +601,8 @@ export default function AccountInfo() {
 
             <Input
               placeholder="98765*****"
+              aria-label="Phone number"
+              autoComplete="tel-national"
               value={profileData.phone || ""}
               onChange={(e) => handleChangePhone(e.target.value)}
               className="rounded-r-md h-10 border-gray-200"
@@ -641,6 +643,8 @@ export default function AccountInfo() {
               <Input
                 className="h-10"
                 placeholder="Street"
+                aria-label="Street"
+                autoComplete="street-address"
                 value={profileData.address?.street || ""}
                 onChange={(e) => handleChangeAddress("street", e.target.value)}
               />
@@ -648,6 +652,8 @@ export default function AccountInfo() {
                 <Input
                   className="h-10"
                   placeholder="City"
+                  aria-label="City"
+                  autoComplete="address-level2"
                   value={profileData.address?.city || ""}
                   onChange={(e) => handleChangeAddress("city", e.target.value)}
                 />
@@ -703,6 +709,8 @@ export default function AccountInfo() {
               <Input
                 className="h-10"
                 placeholder="Postal Code"
+                aria-label="Postal code"
+                autoComplete="postal-code"
                 value={profileData.address?.postalCode || ""}
                 inputMode="numeric"
                 pattern="\d*"

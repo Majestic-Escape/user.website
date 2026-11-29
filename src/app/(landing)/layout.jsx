@@ -4,9 +4,9 @@ import Navbar from "@/components/ui/nav-stays";
 import Oldbar from "@/components/ui/navbar";
 import FooterWrapper from "@/components/footer-wrapper";
 import { BottomNavigation } from "@/components/bottom-navigation";
+import { MobileNavbar } from "@/components/stays-mobile-navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { Toaster } from "sonner";
-import { MobileNavbar } from "@/components/stays-mobile-navbar";
 import FilterModal from "@/components/ui/modal";
 import { PriceNavigation } from "@/components/ui/price-navigation";
 import { usePathname } from "next/navigation";
@@ -24,6 +24,8 @@ export default function Layout({ children }) {
   const isStayDetailPage =
     pathname.startsWith("/stay/") && pathname !== "/stay";
 
+  // Checkout: no tab bar on phones (Airbnb's too), one tap away from leaving a payment.
+  const isCheckout = pathname.startsWith("/book/");
   const mainPage = pathname == "/";
   const isFilter = pathname.startsWith("/filter");
   const isLocation = pathname.startsWith("/location/");
@@ -42,11 +44,17 @@ export default function Layout({ children }) {
           ) : (
             <Oldbar />
           )}
-          {/* phone header and price bar hide themselves from md up (CSS), so
-              they render from the first paint — no header popping in after
-              hydration, no gap between breakpoints */}
-          {isStayDetailPage ? <MobileNavbar /> : null}
-          {/* <MobileNavbar /> Stay Page */}
+          {/* Stay pages on phones: the photos start at the top under the page's
+              own Back / Share (components/stay/stay-hero), like Airbnb's listing
+              page, so CSS hides this header while a hero is on the page
+              (globals.css, .stay-phone-header). Unavailable / error / not-found
+              views have no hero and keep it. It and the price bar hide
+              themselves from md up, so both render from the first paint. */}
+          {isStayDetailPage ? (
+            <div className="stay-phone-header">
+              <MobileNavbar />
+            </div>
+          ) : null}
           {/* {children} */}
           <main className={modalFilter ? "md:blur-sm" : ""}>
             {children}
@@ -54,7 +62,7 @@ export default function Layout({ children }) {
           <FilterModal isOpen={modalFilter} onClose={closeModal} />
           <FooterWrapper />
           {/* no price / Reserve bar on a stay that is not publicly bookable */}
-          {!isStayDetailPage ? <BottomNavigation /> : stayBookable ? <PriceNavigation /> : null}
+          {isCheckout ? null : !isStayDetailPage ? <BottomNavigation /> : stayBookable ? <PriceNavigation /> : null}
         </div>
       </div>
     </>

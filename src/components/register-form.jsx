@@ -16,6 +16,7 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { useRouter } from "next/navigation";
+import { finishSignIn, takeReturnPath } from "@/lib/auth-return";
 import { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -48,7 +49,8 @@ export default function RegisterPage() {
 
   const router = useRouter();
   // Already signed in: on to where a sign-up would go.
-  const alreadySignedIn = useSignedInRedirect(() => "/stays"); // the form itself goes to /stays
+  // already signed in: where the guest was going, else /stays (same as the form's own success)
+  const alreadySignedIn = useSignedInRedirect(() => takeReturnPath("/stays"));
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -173,8 +175,9 @@ export default function RegisterPage() {
   };
 
   // Handles OTP verification
-  const handleVerifyOtp = async () => {
-    if (otp.length !== 6) {
+  // `code`: the 6th digit's onComplete passes it in (state may not have it yet)
+  const handleVerifyOtp = async (code = otp) => {
+    if (code.length !== 6) {
       toast.error("Please enter a complete 6-digit OTP");
       return;
     }
@@ -189,7 +192,7 @@ export default function RegisterPage() {
         },
         body: JSON.stringify({
           email: formData.email,
-          otp: otp,
+          otp: code,
         }),
       });
 
@@ -209,7 +212,8 @@ export default function RegisterPage() {
       localStorage.setItem("userId", JSON.stringify(data.userId));
       login({ email: formData.email });
       toast.success("Registration successful! Welcome aboard.");
-      router.push("/stays");
+      // back to what the guest was doing (checkout, a stay, Trips...), like log in does; it always went to /stays
+      finishSignIn(router, takeReturnPath("/stays"));
     } catch (error) {
       console.error("Network error while verifying OTP:", error);
       toast.error("Network error. Please check your internet connection.");
@@ -309,7 +313,7 @@ export default function RegisterPage() {
                   href="/login"
                   className="text-absoluteDark underline hover:text-gray-700 transition-colors"
                 >
-                  Sign in
+                  Log in
                 </Link>
               </p>
             </TextReveal>
@@ -324,6 +328,7 @@ export default function RegisterPage() {
                   <Input
                     type="text"
                     placeholder="Legal first name"
+                    autoComplete="given-name"
                     value={formData.firstName}
                     onChange={handleInputChange("firstName")}
                     className="w-full text-sm h-10 bg-white px-4"
@@ -341,6 +346,7 @@ export default function RegisterPage() {
                   <Input
                     type="text"
                     placeholder="Legal last name"
+                    autoComplete="family-name"
                     value={formData.lastName}
                     onChange={handleInputChange("lastName")}
                     className="w-full text-sm h-10 bg-white px-4"
@@ -400,6 +406,8 @@ export default function RegisterPage() {
                   <div className="md:flex-auto">
                     <Input
                       type="email"
+
+                      autoComplete="email"
                       placeholder="Email"
                       value={formData.email}
                       onChange={handleInputChange("email")}
@@ -421,6 +429,10 @@ export default function RegisterPage() {
                       </div>
                       <Input
                         type="tel"
+
+                        autoComplete="tel-national"
+
+                        inputMode="numeric"
                         placeholder="Phone"
                         value={formData.phoneNumber}
                         onChange={handleInputChange("phoneNumber")}
@@ -462,6 +474,10 @@ export default function RegisterPage() {
               <InputOTP
                 value={otp}
                 onChange={setOtp}
+                onComplete={(code) => {
+                  if (!isLoading) handleVerifyOtp(code);
+                }}
+                aria-label="6-digit code"
                 maxLength={6}
                 disabled={isLoading}
               >

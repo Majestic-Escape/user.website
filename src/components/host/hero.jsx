@@ -32,7 +32,8 @@ export default function Component({ user }) {
                 <PrimaryLink
                   text="Become a Host"
                   variant="primary"
-                  href="/register"
+                  // host sign-up (ends on the host dashboard), like this page's own header; /register is the guest one
+                  href="/host/register"
                 />
               ) : (
                 <PrimaryLink

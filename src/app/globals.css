@@ -607,3 +607,14 @@ html[data-msg="off"] .msg-only {
     margin-top: calc(-3rem - 38px);
   }
 }
+
+/* Stay page on phones: its photo strip (components/stay/stay-hero, data-stay-hero) brings its own
+   Back / Share, so the layout's phone header steps aside while one is on the page. Stay URLs without
+   a hero (unavailable, error, not found) keep the header. */
+html:has([data-stay-hero]) .stay-phone-header {
+  display: none;
+}
+/* Browsers without :has() get a class from the hero instead (own rule: one unknown selector would drop a shared one). */
+html.stay-hero-on .stay-phone-header {
+  display: none;
+}

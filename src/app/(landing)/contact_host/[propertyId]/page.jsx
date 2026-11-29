@@ -750,7 +750,7 @@ export default function ContactHostPage() {
           <span className="text-sm text-gray-700">Still have a question?</span>
           <Button
             onClick={() => setShowMessageInput(true)}
-            className="bg-primaryGreen hover:bg-brightGreen text-white px-5 py-2.5 rounded-lg text-sm font-medium"
+            className="min-h-[44px] bg-primaryGreen hover:bg-brightGreen text-white px-5 py-2.5 rounded-lg text-sm font-medium"
           >
             Message host
           </Button>

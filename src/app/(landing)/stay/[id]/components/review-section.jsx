@@ -1,18 +1,15 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState, useEffect } from "react";
-import Image from "next/image";
-import {
-  Star,
-  StarHalf,
-  StarIcon,
-  CircleArrowLeftIcon,
-  CircleArrowRightIcon,
-} from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { StarIcon } from "lucide-react";
 import Link from "next/link";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatDate, parseFiniteNumber } from "@/lib/format";
+import { BookingSheet } from "@/components/booking/booking-sheet";
+
+const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+const PAGE = 20;
 
 // Star count for a rating: `Array(NaN)` / `Array(4.5)` throw RangeError, so
 // clamp to a whole number in 0..5 (ratings may be missing or fractional).
@@ -71,24 +68,9 @@ const EmptyState = () => (
   </div>
 );
 
-export default function ReviewSection({
-  reviews,
-  isLoading,
-  error,
-  handleNext,
-  handleBack,
-  prev,
-  next,
-  property,
-}) {
-  // const [reviews, setReviews] = useState<Review[] | null>(null);
-
-  const [averageRating, setAverageRating] = useState(0);
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("zzzz", reviews, isLoading);
-  }
-  const router = useRouter();
-  const b = "68909384202eafcb9eaa7b33";
+export default function ReviewSection({ reviews, isLoading, error, property }) {
+  // "Show all N reviews" sheet (it replaced a Back / Next pager made of divs)
+  const [allOpen, setAllOpen] = useState(false);
   // Modify the useEffect to allow for testing the empty state
   // Update the fetchReviews function in the useEffect hook
 
@@ -419,90 +401,160 @@ export default function ReviewSection({
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("nice ma", property);
   }
+  const list = Array.isArray(reviews?.data) ? reviews.data : [];
+  const total = parseFiniteNumber(property?.reviewCount) ?? list.length;
+  const avg = parseFiniteNumber(property?.averageRating);
+  const shown = list.slice(0, 6);
   return (
-    <section className="bg-white p-6 md:p-10 rounded-xl shadow-lg max-w-6xl mx-auto">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h2 className="text-2xl font-semibold text-gray-800">
-            Customer Reviews
-          </h2>
-          <div className="flex items-center gap-2 text-yellow-500 mt-1">
-            {Array.from({ length: starCount(property?.averageRating) }).map(
-              (_, i) => (
-                <StarIcon key={i} className="w-5 h-5 fill-yellow-500" />
-              ),
-            )}
-            <span className="text-sm text-gray-600 ml-2">
-              {parseFiniteNumber(property?.averageRating) === null
-                ? "No"
-                : Math.round(parseFiniteNumber(property?.averageRating))}{" "}
-              rating of {parseFiniteNumber(property?.reviewCount) ?? 0} reviews
-            </span>
-          </div>
-        </div>
-        <Link href={`/manage-bookings`}>
-          <button className="bg-primaryGreen hover:bg-brightGreen text-white px-4 py-2 rounded-lg shadow hover:bg-blue-700 text-sm font-medium">
-            Write a review
-          </button>
+    // id: the overview's "★ 4.8 · 12 reviews" link lands here (below the fixed bars)
+    <section id="reviews" className="scroll-mt-20 border-t pt-8 md:scroll-mt-48">
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <h2 className="flex items-center gap-2 font-bricolage text-xl font-semibold md:text-2xl">
+          {avg !== null ? (
+            <>
+              <StarIcon className="h-5 w-5 fill-current" aria-hidden="true" />
+              {avg.toFixed(1)} ·
+            </>
+          ) : null}{" "}
+          {total} {total === 1 ? "review" : "reviews"}
+        </h2>
+        <Link
+          href="/manage-bookings"
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-absoluteDark px-4 text-sm font-semibold transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+        >
+          Write a review
         </Link>
       </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {(reviews?.data ?? []).slice(prev, next).map((r, i) => (
-          <div
-            key={i}
-            className="bg-gray-50 p-4 rounded-xl shadow-sm border border-gray-200 flex flex-col gap-2 relative"
+      {/* phones: a swipeable row of cards (Airbnb); from 768 px a two-column list */}
+      <ul className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-2 md:gap-x-12 md:gap-y-8 md:overflow-visible md:px-0">
+        {shown.map((r, i) => (
+          <li
+            key={r?._id ?? i}
+            className="w-[85%] shrink-0 snap-start rounded-xl border border-gray-200 p-4 md:w-auto md:rounded-none md:border-0 md:p-0"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="font-semibold text-gray-800">
-                  {r.user?.firstName ?? "Guest"}
-                </h4>
-                <p className="text-sm text-gray-500">
-                  {formatDate(r?.createdAt, {
-                    day: "numeric",
-                    month: "numeric",
-                    year: "numeric",
-                  })}
-                </p>
-              </div>
-              {/* <Image
-                src="/google-icon.png"
-                width={20}
-                height={20}
-                alt="Google"
-              /> */}
-            </div>
-
-            <div className="flex text-yellow-500">
-              {Array.from({ length: starCount(r.rating) }).map((_, i) => (
-                <StarIcon key={i} className="w-4 h-4 fill-yellow-500" />
-              ))}
-            </div>
-            <p className="text-sm text-gray-700">{r.content}</p>
-          </div>
+            <ReviewCard review={r} clamp />
+          </li>
         ))}
-      </div>
-      <div className="pt-8">
-        <div
-          className="flex justify-start cursor-pointer"
-          onClick={() => {
-            handleBack();
-          }}
+      </ul>
+      {/* also when a shown review is long enough to be cut at 4 lines: the sheet shows it whole */}
+      {total > shown.length || shown.some((r) => String(r?.content ?? "").length > 200) ? (
+        <button
+          type="button"
+          onClick={() => setAllOpen(true)}
+          className="mt-6 w-full rounded-lg border border-absoluteDark px-6 py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:w-auto"
         >
-          <CircleArrowLeftIcon className="mr-3" />
-          Back
-        </div>
-        <div
-          className="flex justify-end cursor-pointer"
-          onClick={() => {
-            handleNext();
-          }}
-        >
-          Next
-          <CircleArrowRightIcon className="ml-3" />
-        </div>
-      </div>
+          Show all {total} reviews
+        </button>
+      ) : null}
+      <ReviewsSheet
+        open={allOpen}
+        onOpenChange={setAllOpen}
+        propertyId={property?._id}
+        first={list}
+        total={total}
+        avg={avg}
+      />
     </section>
+  );
+}
+
+function ReviewCard({ review, clamp = false }) {
+  // real data can carry a missing or non-text name, date or rating: omit, never crash
+  const first = review?.user?.firstName;
+  const name = (typeof first === "string" && first.trim()) || "Guest";
+  const when = formatDate(review?.createdAt, { month: "long", year: "numeric" }, "");
+  const stars = starCount(review?.rating);
+  return (
+    <article>
+      <div className="flex items-center gap-3">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primaryGreen text-sm font-semibold text-white"
+          aria-hidden="true"
+        >
+          {name[0].toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <h3 className="truncate font-semibold text-absoluteDark">{name}</h3>
+          {when ? <p className="text-sm text-stone">{when}</p> : null}
+        </div>
+      </div>
+      {stars > 0 ? (
+        <div className="mt-2 flex" aria-label={`${stars} out of 5 stars`} role="img">
+          {Array.from({ length: stars }).map((_, i) => (
+            <StarIcon key={i} className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+          ))}
+        </div>
+      ) : null}
+      <p className={`mt-2 whitespace-pre-line text-[15px] leading-6 text-gray-800 ${clamp ? "line-clamp-4" : ""}`}>
+        {review?.content}
+      </p>
+    </article>
+  );
+}
+
+// Every review, 20 at a time from the same endpoint as the page's first 20.
+function ReviewsSheet({ open, onOpenChange, propertyId, first, total, avg }) {
+  const q = useInfiniteQuery({
+    queryKey: ["reviewsAll", propertyId],
+    queryFn: async ({ pageParam }) => {
+      const res = await fetch(`${API_URL}/review/${propertyId}?limit=${PAGE}&skip=${pageParam}`);
+      if (!res.ok) throw new Error(`Failed to fetch reviews (status: ${res.status})`);
+      const json = await res.json();
+      return Array.isArray(json?.data) ? json.data : [];
+    },
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.length, 0);
+      return last.length === PAGE && loaded < total ? loaded : undefined;
+    },
+    // the page already holds the first 20: start from them (no second request for them)
+    initialData: first.length ? { pages: [first.slice(0, PAGE)], pageParams: [0] } : undefined,
+    enabled: open && !!propertyId,
+    staleTime: 5 * 60 * 1000,
+  });
+  const all = q.data ? q.data.pages.flat() : first;
+  return (
+    <BookingSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`${total} ${total === 1 ? "review" : "reviews"}`}
+      subtitle={avg !== null ? `Rated ${avg.toFixed(1)} out of 5` : undefined}
+      variant="full"
+      size="wide"
+      largeTitle
+      footer={
+        q.hasNextPage ? (
+          <button
+            type="button"
+            onClick={() => q.fetchNextPage()}
+            disabled={q.isFetchingNextPage}
+            className="w-full rounded-lg border border-absoluteDark px-6 py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 disabled:opacity-60"
+          >
+            {q.isFetchingNextPage ? "Loading…" : "Show more reviews"}
+          </button>
+        ) : undefined
+      }
+    >
+      <ul className="divide-y divide-gray-200">
+        {all.map((r, i) => (
+          <li key={r?._id ?? i} className="py-5">
+            <ReviewCard review={r} />
+          </li>
+        ))}
+      </ul>
+      {q.isError ? (
+        <p className="py-4 text-sm text-red-600">
+          Couldn&apos;t load more reviews.{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            // retry the page that failed, not every page already shown
+            onClick={() => (q.isFetchNextPageError ? q.fetchNextPage() : q.refetch())}
+          >
+            Try again
+          </button>
+        </p>
+      ) : null}
+    </BookingSheet>
   );
 }

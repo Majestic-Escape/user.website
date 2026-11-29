@@ -21,7 +21,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
-import { safeReturnPath, takeReturnPath } from "@/lib/auth-return";
+import { finishSignIn, safeReturnPath, takeReturnPath } from "@/lib/auth-return";
 import { SignedInRedirecting, useSignedInRedirect } from "@/hooks/use-signed-in-redirect";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -155,8 +155,9 @@ export default function LoginForm() {
     }
   };
 
-  const handleVerifyOtp = async () => {
-    if (otp.length !== 6) {
+  // `code`: the 6th digit's onComplete passes it in (state may not have it yet)
+  const handleVerifyOtp = async (code = otp) => {
+    if (code.length !== 6) {
       toast.error("Please enter a complete 6-digit OTP");
       return;
     }
@@ -171,7 +172,7 @@ export default function LoginForm() {
         },
         body: JSON.stringify({
           email: email,
-          otp: otp,
+          otp: code,
           admin: false,
         }),
       });
@@ -204,7 +205,7 @@ export default function LoginForm() {
       // was on, else home. Only same-origin, non-auth paths are followed.
       const target = takeReturnPath(safeReturnPath(returnUrl) ?? "/");
       setTimeout(() => {
-        router.push(target);
+        finishSignIn(router, target);
       }, 800);
       // router.push("/stays");
     } catch (error) {
@@ -316,7 +317,7 @@ export default function LoginForm() {
 
         <TextReveal>
           <h2 className="text-xl font-bricolage md:text-2xl font-semibold text-absoluteDark mb-2">
-            Sign in to your account
+            Log in to your account
           </h2>
         </TextReveal>
 
@@ -335,6 +336,8 @@ export default function LoginForm() {
           <Input
             type="email"
             placeholder="Email"
+            aria-label="Email"
+            autoComplete="email"
             name="email"
             value={email}
             onChange={handleEmailChange}
@@ -347,11 +350,16 @@ export default function LoginForm() {
           <>
             <p className="text-sm text-gray-600">Enter OTP sent to {email}</p>
             <div className="space-y-4">
+              {/* the 6th digit continues by itself (Airbnb); Verify still works */}
               <InputOTP
                 value={otp}
                 onChange={setOtp}
+                onComplete={(code) => {
+                  if (!isLoading) handleVerifyOtp(code);
+                }}
                 maxLength={6}
                 disabled={isLoading}
+                aria-label="6-digit code"
               >
                 <InputOTPGroup>
                   <InputOTPSlot index={0} />

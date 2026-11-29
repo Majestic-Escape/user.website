@@ -16,6 +16,10 @@ import HostProfile from "./components/host-profile"; // Assuming this is the ref
 import ReviewSection from "./components/review-section";
 import StayUnavailable from "./components/stay-unavailable";
 import RelatedStays from "@/components/related-stays";
+import { Share } from "lucide-react";
+import { StayHero } from "@/components/stay/stay-hero";
+import { PhotoTour } from "@/components/stay/photo-tour";
+import { useShareStay } from "@/components/stay/share-stay";
 import { useAuth } from "@/contexts/AuthContext";
 // Import the skeleton for HostProfile if you want a more granular loading state,
 // but the refactored HostProfile handles its own skeleton.
@@ -90,36 +94,9 @@ const fetchReview = async (propertyId, limit, skip) => {
 export default function PropertyPageClient({ initialProperty, initialRelated = null }) {
   const params = useParams();
   const propertyId = params.id;
-  const [limit, setLimit] = useState(20);
-  const [skip, setSkip] = useState(0);
-  // --- Query 1: Fetch Property Data ---
-  const [next, setNext] = useState(2);
-  const [prev, setPrev] = useState(0);
-
-  const handleNext = () => {
-    if (process.env.NEXT_PUBLIC_ENV === "dev") {
-      console.log("ggg", propertyData.reviewCount);
-    }
-    if (next != limit && next < propertyData.reviewCount) {
-      setPrev(next);
-      setNext(next + 2);
-    } else {
-      const nextSkip = skip + limit;
-      if (nextSkip < propertyData.reviewCount) {
-        setSkip(nextSkip);
-        refetchReview();
-      }
-    }
-  };
-  const handlePrevious = () => {
-    if (prev >= 2) {
-      setPrev(prev - 2);
-      setNext(prev);
-    } else {
-      setSkip((prev) => Math.max(prev - limit, 0));
-      refetchReview();
-    }
-  };
+  // The first 20 reviews (the section shows 6; "Show all" loads the rest itself).
+  const limit = 20;
+  const skip = 0;
   // The listing is cached per viewer (queryKeys.property): a listing that
   // is not public reads differently for its host / an admin / a booked
   // guest. The server-rendered copy is the ANONYMOUS view, so it seeds only
@@ -149,6 +126,12 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
     placeholderData: anonymous ? undefined : initialProperty ?? undefined,
     ...PUBLIC,
   });
+
+  // An empty or missing photo entry would be a blank slide in the hero and tour.
+  const photos = useMemo(
+    () => (propertyData?.photos || []).filter((p) => typeof p === "string" && p.trim()),
+    [propertyData?.photos],
+  );
 
   // Who this listing is shown to: the API's access marker, present only for
   // a listing that is not public (with an older API that sends no marker,
@@ -230,6 +213,13 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("rev", unavailableDates);
   }
+  // Photo tour (null = closed, else the photo to bring into view) and Share,
+  // shared by the phone hero, the desktop grid and the tour's own header.
+  const [tourAt, setTourAt] = useState(null);
+  const { share, sheet: shareSheet } = useShareStay({
+    title: propertyData?.title,
+    photo: photos[0],
+  });
   // --- Log states for debugging ---
   // useEffect(() => {
   //   // process.env.ENV === 'dev' && if (process.env.NEXT_PUBLIC_ENV === "dev") {
@@ -391,8 +381,18 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
           </>
         )}
       </Head>
-      <main className="min-h-screen pt-[80px] md:pt-52 desktop:pt-56 bg-white booking-widget me-fade-in">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <main className="min-h-screen md:pt-52 desktop:pt-56 bg-white booking-widget me-fade-in">
+        {/* phones: the photos first, edge to edge, under the page's own Back / Share */}
+        <StayHero
+          images={photos}
+          loading={isPropertyLoading}
+          onOpenTour={setTourAt}
+          onShare={share}
+        />
+        {/* phones: a white card over the photos' bottom edge (Airbnb's sheet look).
+            `relative` paints it over the (positioned) hero by DOM order; no z-index,
+            so the booking card inside keeps its own stacking; desktop as before. */}
+        <div className="relative -mt-6 rounded-t-[24px] bg-white pt-6 md:static md:mt-0 md:rounded-none md:pt-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {isPreview ? (
             <p
               role="status"
@@ -404,18 +404,41 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
               find or book it until it&apos;s live.
             </p>
           ) : null}
-          {/* Property Title */}
-          <h1 className="text-xl lg:mt-4 md:text-2xl font-bricolage font-semibold mb-4 md:mb-6">
-            {propertyData?.title || "Property Title"}
-          </h1>
+          {/* Property Title (+ Share on the title row from 768 px, like Airbnb) */}
+          <div className="md:flex md:items-end md:justify-between md:gap-6 lg:mt-4 mb-4 md:mb-6">
+            <h1 className="text-center text-[26px] leading-8 md:text-left md:text-2xl font-bricolage font-semibold">
+              {propertyData?.title || "Property Title"}
+            </h1>
+            <button
+              type="button"
+              onClick={share}
+              className="hidden md:inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold underline underline-offset-2 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+            >
+              <Share className="h-4 w-4" aria-hidden="true" />
+              Share
+            </button>
+          </div>
 
-          {/* Image Gallery */}
-          {/* Pass isPropertyLoading here as images depend on property data */}
-          <ImageGallery
-            images={propertyData?.photos || []}
-            isLoading={isPropertyLoading}
+          {/* Image Gallery (from 768 px; phones have the hero above) */}
+          <div className="hidden md:block">
+            <ImageGallery
+              images={photos}
+              isLoading={isPropertyLoading}
+              title={propertyData?.title}
+              onOpen={setTourAt}
+            />
+          </div>
+          <PhotoTour
+            images={photos}
+            open={tourAt !== null}
+            onOpenChange={(o) => {
+              if (!o) setTourAt(null);
+            }}
+            startAt={tourAt ?? 0}
             title={propertyData?.title}
+            onShare={share}
           />
+          {shareSheet}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mt-0 md:mt-8">
             {" "}
@@ -440,10 +463,6 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
                 property={propertyData}
                 isLoading={isReviewLoading}
                 error={isReviewError}
-                handleNext={handleNext}
-                handleBack={handlePrevious}
-                prev={prev}
-                next={next}
               />
             </div>
           </div>

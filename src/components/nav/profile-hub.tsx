@@ -35,7 +35,8 @@ const SUPPORT: Row[] = [
   { label: "FAQ", href: "/faq", icon: FileText },
   { label: "Safety tips", href: "/safety-tips", icon: Shield },
 ];
-const HOSTING_SIGNED_OUT: Row[] = [{ label: "Become a Host", href: "/login", icon: Building2 }];
+// the host landing first, like the header's link (was /login: a dead end for someone new)
+const HOSTING_SIGNED_OUT: Row[] = [{ label: "Become a Host", href: "/hosting", icon: Building2 }];
 const HOSTING_SIGNED_IN: Row[] = [{ label: "Host FAQ", href: "/host-faq", icon: FileText }];
 const LEGAL: Row[] = [
   { label: "Terms of Service", href: "/terms-of-service", icon: Scale },

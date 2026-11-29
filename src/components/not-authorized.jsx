@@ -9,7 +9,7 @@ import LoginLink from "@/components/login-link";
 // out as three flex columns on phones ("You are not authorized … | Click Here
 // | to log in now") and sat in an empty screen.
 export default function NotAuthorized({
-  title = "Sign in to continue",
+  title = "Log in to continue",
   description = "This page is only for signed-in members. Log in and we will bring you straight back here.",
 }) {
   return (

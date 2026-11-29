@@ -20,7 +20,7 @@ export default function LoginPage() {
       <div className="bg-gradient-to-tr from-primaryGreen to-brightGreen p-6 lg:p-10  flex-col hidden lg:flex">
         <TextReveal>
           <h2 className="text-2xl  font-bricolage lg:text-3xl font-medium text-white mb-12">
-            Sign in to your account
+            Log in to your account
             <br />
           </h2>
         </TextReveal>

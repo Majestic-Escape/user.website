@@ -193,6 +193,8 @@ export function BankAccountForm() {
               value={accountNumber}
               onChange={(e) => setAccountNumber(e.target.value)}
               type="password"
+              inputMode="numeric"
+              autoComplete="off"
               required
               minLength={9}
               maxLength={18}
@@ -205,6 +207,8 @@ export function BankAccountForm() {
             id="accountNumberRepeat"
             name="accountNumberRepeat"
             type="text"
+            inputMode="numeric"
+            autoComplete="off"
             required
             minLength={9}
             maxLength={18}
@@ -219,7 +223,11 @@ export function BankAccountForm() {
           id="ifscCode"
           name="ifscCode"
           value={ifscCode}
-          onChange={(e) => setIfscCode(e.target.value)}
+          // phone keyboards type lowercase; the pattern (and banks) want capitals
+          onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
           required
           onBlur={handleIFSCBlur}
           pattern="^[A-Z]{4}0[A-Z0-9]{6}$"

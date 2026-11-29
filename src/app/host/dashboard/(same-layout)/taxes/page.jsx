@@ -116,7 +116,7 @@ export default function TaxesPage() {
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-4">
             <Select value={selectedProperty} onValueChange={setSelectedProperty}>
-              <SelectTrigger className="w-[max(200px,13.3333rem)] max-w-[calc(100vw-2rem)]">
+              <SelectTrigger className="min-h-[44px] w-full sm:w-[max(200px,13.3333rem)]">
                 <SelectValue placeholder="Select property" />
               </SelectTrigger>
               <SelectContent>
@@ -127,13 +127,13 @@ export default function TaxesPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <Button className="border border-primaryGreen bg-white text-primaryGreen hover:bg-gray-50 rounded-3xl">
-              <Download className="mr-2 h-4 w-4" />
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+            <Button className="h-auto min-h-[44px] w-full whitespace-normal border border-primaryGreen bg-white text-primaryGreen hover:bg-gray-50 rounded-3xl sm:w-auto">
+              <Download className="mr-2 h-4 w-4 shrink-0" />
               Download Annual Tax Report
             </Button>
-            <Button className="border border-primaryGreen bg-white text-primaryGreen hover:bg-gray-50 rounded-3xl">
-              <Download className="mr-2 h-4 w-4" />
+            <Button className="h-auto min-h-[44px] w-full whitespace-normal border border-primaryGreen bg-white text-primaryGreen hover:bg-gray-50 rounded-3xl sm:w-auto">
+              <Download className="mr-2 h-4 w-4 shrink-0" />
               Download Monthly Tax Report
             </Button>
           </div>
@@ -144,7 +144,7 @@ export default function TaxesPage() {
                   id="date"
                   variant={"outline"}
                   className={cn(
-                    "w-[300px] justify-start text-left font-normal",
+                    "min-h-[44px] w-full justify-start text-left font-normal sm:w-[300px]",
                     !date && "text-muted-foreground"
                   )}
                 >

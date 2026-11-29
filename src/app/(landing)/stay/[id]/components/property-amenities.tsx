@@ -29,13 +29,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { BookingSheet } from "@/components/booking/booking-sheet";
 import { useState } from "react";
 
 interface PropertyAmenitiesProps {
@@ -306,50 +300,36 @@ export default function PropertyAmenities({
         {matchedAmenities.length > 8 && (
           <Button
             variant="outline"
-            className="mt-6"
+            className="mt-6 min-h-[44px] rounded-lg border-absoluteDark px-6 text-[15px] font-semibold"
             onClick={() => setShowAmenitiesDialog(true)}
           >
             Show all {matchedAmenities.length} amenities
           </Button>
         )}
 
-        <Dialog
+        {/* the shared sheet: full screen on phones (Back closes it), a dialog from 768 px */}
+        <BookingSheet
           open={showAmenitiesDialog}
           onOpenChange={setShowAmenitiesDialog}
+          title="What this place offers"
+          variant="full"
+          largeTitle
+          bodyClassName="pb-6"
         >
-          <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-xl">
-                What this place offers
-              </DialogTitle>
-            </DialogHeader>
-
-            <div className="py-4">
-              {Object.entries(groupedAmenities).map(([category, items]) => (
-                <div key={category} className="mb-8">
-                  <h3 className="text-lg font-medium mb-4">{category}</h3>
-                  <div className="space-y-4">
-                    {items.map((amenity, index) => (
-                      <div key={index} className="flex items-center gap-4">
-                        <amenity.icon className="h-6 w-6 text-gray-600" />
-                        <span>{amenity.title}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
+          {Object.entries(groupedAmenities).map(([category, items]) => (
+            <div key={category} className="mb-6">
+              <h3 className="pb-2 pt-4 text-lg font-semibold">{category}</h3>
+              <ul className="divide-y divide-gray-200">
+                {items.map((amenity, index) => (
+                  <li key={index} className="flex items-center gap-4 py-4">
+                    <amenity.icon className="h-6 w-6 shrink-0 text-gray-600" aria-hidden="true" />
+                    <span>{amenity.title}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-
-            <DialogFooter>
-              <Button
-                onClick={() => setShowAmenitiesDialog(false)}
-                className="w-full sm:w-auto"
-              >
-                Close
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          ))}
+        </BookingSheet>
       </div>
 
       {safety ? (

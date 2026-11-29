@@ -26,6 +26,7 @@ import {
 import {
   CalendarCheck,
   DollarSign,
+  IndianRupee,
   Home,
   Star,
   AlertTriangle,
@@ -252,54 +253,29 @@ export default function Dashboard() {
           </Card>
         )}
       </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Bookings
-            </CardTitle>
-            <CalendarCheck className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {/* <div className="text-2xl font-bold">0</div> */}
-            <p className="text-xs text-muted-foreground">No bookings yet</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Revenue</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {/* <div className="text-2xl font-bold">₹1,45,231</div> */}
-            <p className="text-xs text-muted-foreground">No revenue yet</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Active Listings
-            </CardTitle>
-            <Home className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold"></div>
-            <p className="text-xs text-muted-foreground">0 listings</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Average Rating
-            </CardTitle>
-            <Star className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold"></div>
-            <p className="text-xs text-muted-foreground">No properties yet</p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* These four tiles used to be fixed text ("No bookings yet", "No revenue
+          yet", "0 listings") whatever the host had. Now shortcuts to the real
+          pages; which totals to show here (a request per visit) is a product call. */}
+      <nav aria-label="Hosting shortcuts" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { href: "/host/dashboard/bookings", icon: CalendarCheck, title: "Bookings", text: "See who's coming and answer requests" },
+          { href: "/host/dashboard/calendar", icon: Calendar, title: "Calendar", text: "Block nights and see your prices" },
+          { href: "/host/dashboard/listings", icon: Home, title: "Listings", text: "Edit photos, prices and details" },
+          { href: "/host/dashboard/revenue", icon: IndianRupee, title: "Revenue", text: "Earnings and payouts" },
+        ].map(({ href, icon: Icon, title, text }) => (
+          <Link
+            key={href}
+            href={href}
+            className="flex min-h-[72px] items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+          >
+            <Icon className="h-6 w-6 shrink-0 text-primaryGreen" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block font-semibold text-absoluteDark">{title}</span>
+              <span className="block text-sm text-muted-foreground">{text}</span>
+            </span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

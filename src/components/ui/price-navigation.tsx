@@ -67,7 +67,13 @@ export function PriceNavigation() {
               ? "\u00a0"
               : hasDates && range.from && range.to
               ? `For ${nightsText(nights)} · ${formatStayRange(range.from, range.to, { short: true })}`
-              : "Add dates for prices"}
+              : (
+                <>
+                  {/* under 360 px the long line was cut ("Add dates for pri…") */}
+                  <span className="[@media(max-width:359px)]:hidden">Add dates for prices</span>
+                  <span className="hidden [@media(max-width:359px)]:inline">Add dates</span>
+                </>
+              )}
           </span>
         </button>
         <div className="flex shrink-0 flex-col items-center gap-1">
