@@ -68,6 +68,8 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
           <li key={href + label}>
             <Link
               href={href}
+              // 18 secondary pages: fetched on tap, not all prefetched on every Profile visit
+              prefetch={false}
               className="flex min-h-[56px] items-center gap-4 border-b border-gray-100 px-1 text-[15px] text-absoluteDark transition-colors duration-150 active:bg-gray-50 [@media(hover:hover)]:hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen"
             >
               <Icon className="h-6 w-6 shrink-0 text-graphite" aria-hidden="true" />
