@@ -11,13 +11,10 @@ import {
   Building2,
   ChevronRight,
   CircleHelp,
-  CreditCard,
   FileText,
   Handshake,
   Info,
-  Lock,
   Newspaper,
-  Receipt,
   ReceiptText,
   Scale,
   Shield,
@@ -30,13 +27,8 @@ import { cn } from "@/lib/utils";
 
 type Row = { label: string; href: string; icon: React.ComponentType<{ className?: string }> };
 
-const ACCOUNT: Row[] = [
-  { label: "Personal information", href: "/account/personal-info", icon: User },
-  { label: "Login & security", href: "/account/security", icon: ShieldCheck },
-  { label: "Payments", href: "/account/payments", icon: CreditCard },
-  { label: "Taxes", href: "/account/taxes", icon: Receipt },
-  { label: "Privacy", href: "/account/privacy", icon: Lock },
-];
+// Only pages that exist: /account has no security, payments, taxes or privacy pages (they were 404s here).
+const ACCOUNT: Row[] = [{ label: "Personal information", href: "/account/personal-info", icon: User }];
 const SUPPORT: Row[] = [
   { label: "Help Centre", href: "/help-center", icon: CircleHelp },
   { label: "FAQ", href: "/faq", icon: FileText },
