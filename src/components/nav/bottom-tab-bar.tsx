@@ -41,10 +41,10 @@ type ItemProps = {
 
 // Same layout as the original bar (icon, 4 px, label, centred in 64 px); the
 // active pill sits BEHIND the icon, so it changes nothing else on screen.
-// px-1 below 360px: at 320 a 64px tab with px-2 left 48px, which truncated
-// "Bookings" on the 5-tab host bar.
+// px-0.5 below 390px: on the 5-tab host bar the longest label, "Messages", is
+// 57 px; px-2 left 48 px at 320 and 57 px at 360 (both cut it to "Messag…").
 export const tabItemCls =
-  "group inline-flex h-full w-full flex-col items-center justify-center px-1 [@media(min-width:360px)]:px-2 outline-none transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen";
+  "group inline-flex h-full w-full flex-col items-center justify-center px-0.5 [@media(min-width:390px)]:px-2 outline-none transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen";
 
 export function TabIcon({ icon: Icon, active, count }: { icon: React.ComponentType<{ className?: string }>; active?: boolean; count?: number }) {
   return (
