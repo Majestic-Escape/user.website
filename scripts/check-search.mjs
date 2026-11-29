@@ -200,6 +200,11 @@ check("one builder: encoded, no empties, ISO days, ~1 km near-me", () => {
   assert.equal(near.get("lng"), "73.77");
   assert.ok(!U.buildFilterUrl({ near: { lat: 15.567891, lng: 73.771234 } }).includes("5678"), "never more than 2 decimals");
   assert.equal(U.buildFilterUrl({}), "/filter");
+  // the slider's untouched full range is no filter; a chosen range sends both ends
+  assert.equal(U.buildFilterUrl({ location: "Goa", priceMin: 501, priceMax: 83000 }), "/filter?location=Goa");
+  const ranged = new URL(U.buildFilterUrl({ location: "Goa", priceMin: 501, priceMax: 20000 }), "https://x").searchParams;
+  assert.equal(ranged.get("priceMin"), "501");
+  assert.equal(ranged.get("priceMax"), "20000");
 });
 check("dates: current and legacy links, calendar-checked", () => {
   const d = (s) => U.formatSearchDate(U.parseSearchDate(s));
