@@ -1,5 +1,6 @@
 "use client";
 
+import { ReservationCards } from "@/components/host/reservation-cards";
 import React, { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -453,6 +454,206 @@ export default function ReservationsPage() {
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("we want to know date", date.from, date.to);
   }
+  // One actions menu for the table row and the phone card (same items, same rules).
+  const renderActions = (booking, triggerCls = "h-8 w-8 p-0") => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className={triggerCls}>
+          <span className="sr-only">Open menu</span>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuItem
+          onClick={() => {
+            router.push(
+              `/host/dashboard/booking-details?booking=${booking?._id}`
+            );
+          }}
+        >
+          View Details
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            setShowInvoice(true);
+            getPayment(booking._id);
+            setInvoiceData(booking);
+          }}
+        >
+          Invoice
+        </DropdownMenuItem>
+        {booking?.propertyId?.bookingType?.manual ? (
+          booking?.status != "confirmed" &&
+          booking?.status != "cancelled" &&
+          booking?.status != "rejected" ? (
+            <>
+              <DropdownMenuItem
+                onClick={() => {
+                  openModal("accept", booking);
+                  // sendConfirmationToUser(
+                  //   booking?._id,
+                  //   booking?.userId?.email,
+                  //   booking?.hostId?.email,
+                  //   booking?.userId?.firstName +
+                  //     " " +
+                  //     booking?.userId?.lastName,
+                  //   booking?.hostId?.firstName +
+                  //     " " +
+                  //     booking?.hostId?.lastName
+                  // );
+                }}
+              >
+                Accept Reservation
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-red-600"
+                onClick={() => {
+                  openModal("reject", booking);
+                  // sendRejectionToUser(
+                  //   booking?._id,
+                  //   booking?.userId?.email,
+                  //   booking?.hostId?.email,
+                  //   booking?.userId?.firstName +
+                  //     " " +
+                  //     booking?.userId?.lastName,
+                  //   booking?.hostId?.firstName +
+                  //     " " +
+                  //     booking?.hostId?.lastName
+                  // );
+                }}
+              >
+                Reject Reservation
+              </DropdownMenuItem>
+            </>
+          ) : booking?.status == "confirmed" &&
+            booking?.status != "rejected" ? (
+            <>
+              {!booking?.hostReviewed ? (
+                canShowReview(booking) ? (
+                  <DropdownMenuItem
+                    onClick={() =>
+                      router.push(
+                        `/host/dashboard/bookings/review-guest?booking=${booking?._id}`
+                      )
+                    }
+                  >
+                    Review
+                  </DropdownMenuItem>
+                ) : null
+              ) : null}
+              {/* {
+              new Date().setHours(0, 0, 0, 0) <
+              new Date(booking?.checkIn).setHours(0, 0, 0, 0) ? (
+                <DropdownMenuItem
+                  className="text-red-600"
+                  onClick={() => {
+                    openModal("cancel", booking);
+                    // sendCancelToUser(
+                    //   booking?._id,
+                    //   booking?.userId?.email,
+                    //   booking?.hostId?.email,
+                    //   booking?.userId?.firstName +
+                    //     " " +
+                    //     booking?.userId?.lastName,
+                    //   booking?.hostId?.firstName +
+                    //     " " +
+                    //     booking?.hostId?.lastName
+                    // );
+                  }}
+                >
+                  Cancel Reservation
+                </DropdownMenuItem>
+              ) : null} */}
+              {(() => {
+                const now = moment().tz("Asia/Kolkata");
+                const checkInTime = moment(booking?.checkIn)
+                  .tz("Asia/Kolkata")
+                  .hour(booking?.propertyId?.checkinTime)
+                  .minute(0)
+                  .second(0);
+  
+                const hoursDiff = checkInTime.diff(now, "hours");
+  
+                if (process.env.NEXT_PUBLIC_ENV === "dev") {
+                  console.log("what i", hoursDiff);
+                }
+                return hoursDiff >= 24 ? (
+                  <DropdownMenuItem
+                    className="text-red-600"
+                    onClick={() => openModal("cancel", booking)}
+                  >
+                    Cancel Reservation
+                  </DropdownMenuItem>
+                ) : null;
+              })()}
+            </>
+          ) : null
+        ) : booking?.propertyId?.bookingType?.instantBook &&
+          booking?.status == "confirmed" ? (
+          <>
+            {/* it had no handler: tapping Review on an instant-book stay did nothing */}
+            {!booking?.hostReviewed && canShowReview(booking) ? (
+              <DropdownMenuItem
+                onClick={() =>
+                  router.push(
+                    `/host/dashboard/bookings/review-guest?booking=${booking?._id}`
+                  )
+                }
+              >
+                Review
+              </DropdownMenuItem>
+            ) : null}
+            {/* {new Date().setHours(0, 0, 0, 0) <
+            new Date(booking?.checkIn).setHours(0, 0, 0, 0) ? (
+              <DropdownMenuItem
+                className="text-red-600"
+                onClick={() => {
+                  openModal("cancel", booking);
+                  // sendCancelToUser(
+                  //   booking?._id,
+                  //   booking?.userId?.email,
+                  //   booking?.hostId?.email,
+                  //   booking?.userId?.firstName +
+                  //     " " +
+                  //     booking?.userId?.lastName,
+                  //   booking?.hostId?.firstName +
+                  //     " " +
+                  //     booking?.hostId?.lastName
+                  // );
+                }}
+              >
+                Cancel Reservation
+              </DropdownMenuItem>
+            ) : null} */}
+            {(() => {
+              const now = moment().tz("Asia/Kolkata");
+              const checkInTime = moment(booking?.checkIn)
+                .tz("Asia/Kolkata")
+                .hour(booking?.propertyId?.checkinTime)
+                .minute(0)
+                .second(0);
+  
+              const hoursDiff = checkInTime.diff(now, "hours");
+  
+              if (process.env.NEXT_PUBLIC_ENV === "dev") {
+                console.log("what i", hoursDiff);
+              }
+              return hoursDiff >= 24 ? (
+                <DropdownMenuItem
+                  className="text-red-600"
+                  onClick={() => openModal("cancel", booking)}
+                >
+                  Cancel Reservation
+                </DropdownMenuItem>
+              ) : null;
+            })()}
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   return (
     <div className="w-full space-y-6">
       <div className="flex justify-between items-center flex-wrap gap-4">
@@ -630,6 +831,7 @@ export default function ReservationsPage() {
       <div className="pl-2 text-gray-500 text-xs font-medium-500">
         <>Note: If booking isn't visible try changing date from calendar</>
       </div>
+      <div className="hidden md:block">
       <Table className="w-full">
         <TableHeader>
           <TableRow>
@@ -685,199 +887,15 @@ export default function ReservationsPage() {
                 </Badge>
               </TableCell>
               <TableCell>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">Open menu</span>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                    <DropdownMenuItem
-                      onClick={() => {
-                        router.push(
-                          `/host/dashboard/booking-details?booking=${booking?._id}`
-                        );
-                      }}
-                    >
-                      View Details
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setShowInvoice(true);
-                        getPayment(booking._id);
-                        setInvoiceData(booking);
-                      }}
-                    >
-                      Invoice
-                    </DropdownMenuItem>
-                    {booking?.propertyId?.bookingType?.manual ? (
-                      booking?.status != "confirmed" &&
-                      booking?.status != "cancelled" &&
-                      booking?.status != "rejected" ? (
-                        <>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              openModal("accept", booking);
-                              // sendConfirmationToUser(
-                              //   booking?._id,
-                              //   booking?.userId?.email,
-                              //   booking?.hostId?.email,
-                              //   booking?.userId?.firstName +
-                              //     " " +
-                              //     booking?.userId?.lastName,
-                              //   booking?.hostId?.firstName +
-                              //     " " +
-                              //     booking?.hostId?.lastName
-                              // );
-                            }}
-                          >
-                            Accept Reservation
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() => {
-                              openModal("reject", booking);
-                              // sendRejectionToUser(
-                              //   booking?._id,
-                              //   booking?.userId?.email,
-                              //   booking?.hostId?.email,
-                              //   booking?.userId?.firstName +
-                              //     " " +
-                              //     booking?.userId?.lastName,
-                              //   booking?.hostId?.firstName +
-                              //     " " +
-                              //     booking?.hostId?.lastName
-                              // );
-                            }}
-                          >
-                            Reject Reservation
-                          </DropdownMenuItem>
-                        </>
-                      ) : booking?.status == "confirmed" &&
-                        booking?.status != "rejected" ? (
-                        <>
-                          {!booking?.hostReviewed ? (
-                            canShowReview(booking) ? (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  router.push(
-                                    `/host/dashboard/bookings/review-guest?booking=${booking?._id}`
-                                  )
-                                }
-                              >
-                                Review
-                              </DropdownMenuItem>
-                            ) : null
-                          ) : null}
-                          {/* {
-                          new Date().setHours(0, 0, 0, 0) <
-                          new Date(booking?.checkIn).setHours(0, 0, 0, 0) ? (
-                            <DropdownMenuItem
-                              className="text-red-600"
-                              onClick={() => {
-                                openModal("cancel", booking);
-                                // sendCancelToUser(
-                                //   booking?._id,
-                                //   booking?.userId?.email,
-                                //   booking?.hostId?.email,
-                                //   booking?.userId?.firstName +
-                                //     " " +
-                                //     booking?.userId?.lastName,
-                                //   booking?.hostId?.firstName +
-                                //     " " +
-                                //     booking?.hostId?.lastName
-                                // );
-                              }}
-                            >
-                              Cancel Reservation
-                            </DropdownMenuItem>
-                          ) : null} */}
-                          {(() => {
-                            const now = moment().tz("Asia/Kolkata");
-                            const checkInTime = moment(booking?.checkIn)
-                              .tz("Asia/Kolkata")
-                              .hour(booking?.propertyId?.checkinTime)
-                              .minute(0)
-                              .second(0);
-
-                            const hoursDiff = checkInTime.diff(now, "hours");
-
-                            if (process.env.NEXT_PUBLIC_ENV === "dev") {
-                              console.log("what i", hoursDiff);
-                            }
-                            return hoursDiff >= 24 ? (
-                              <DropdownMenuItem
-                                className="text-red-600"
-                                onClick={() => openModal("cancel", booking)}
-                              >
-                                Cancel Reservation
-                              </DropdownMenuItem>
-                            ) : null;
-                          })()}
-                        </>
-                      ) : null
-                    ) : booking?.propertyId?.bookingType?.instantBook &&
-                      booking?.status == "confirmed" ? (
-                      <>
-                        {canShowReview(booking) ? (
-                          <DropdownMenuItem>Review</DropdownMenuItem>
-                        ) : null}
-                        {/* {new Date().setHours(0, 0, 0, 0) <
-                        new Date(booking?.checkIn).setHours(0, 0, 0, 0) ? (
-                          <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() => {
-                              openModal("cancel", booking);
-                              // sendCancelToUser(
-                              //   booking?._id,
-                              //   booking?.userId?.email,
-                              //   booking?.hostId?.email,
-                              //   booking?.userId?.firstName +
-                              //     " " +
-                              //     booking?.userId?.lastName,
-                              //   booking?.hostId?.firstName +
-                              //     " " +
-                              //     booking?.hostId?.lastName
-                              // );
-                            }}
-                          >
-                            Cancel Reservation
-                          </DropdownMenuItem>
-                        ) : null} */}
-                        {(() => {
-                          const now = moment().tz("Asia/Kolkata");
-                          const checkInTime = moment(booking?.checkIn)
-                            .tz("Asia/Kolkata")
-                            .hour(booking?.propertyId?.checkinTime)
-                            .minute(0)
-                            .second(0);
-
-                          const hoursDiff = checkInTime.diff(now, "hours");
-
-                          if (process.env.NEXT_PUBLIC_ENV === "dev") {
-                            console.log("what i", hoursDiff);
-                          }
-                          return hoursDiff >= 24 ? (
-                            <DropdownMenuItem
-                              className="text-red-600"
-                              onClick={() => openModal("cancel", booking)}
-                            >
-                              Cancel Reservation
-                            </DropdownMenuItem>
-                          ) : null;
-                        })()}
-                      </>
-                    ) : null}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {renderActions(booking)}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      </div>
+      {/* phones: cards (components/host/reservation-cards) */}
+      <ReservationCards bookings={bookings} actions={(b) => renderActions(b, "h-[44px] w-[44px] p-0")} />
 
       {/* EMPTY STATE CHECK */}
       {bookings && bookings.length === 0 && (

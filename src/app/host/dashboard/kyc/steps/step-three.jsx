@@ -71,7 +71,8 @@ export function GSTVerification({ updateFormData, formData, goNext }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    const cleanValue = value.replace(/\s/g, "");
+    // PAN and GSTIN are capitals; phone keyboards type lowercase (a paid check on a wrong-case number fails)
+    const cleanValue = value.replace(/\s/g, "").toUpperCase();
     setGstInfo((prev) => ({ ...prev, [name]: cleanValue }));
   };
 
@@ -181,7 +182,7 @@ export function GSTVerification({ updateFormData, formData, goNext }) {
           </Label>
           <Input
             id="gstName"
-            name="panNumber"
+            name="panNumber" autoCapitalize="characters"
             value={gstInfo.panNumber}
             onChange={handleChange}
             className="font-bricolage text-lg"
@@ -198,7 +199,7 @@ export function GSTVerification({ updateFormData, formData, goNext }) {
           </Label>
           <Input
             id="gstName"
-            name="rePanNumber"
+            name="rePanNumber" autoCapitalize="characters"
             value={gstInfo.rePanNumber}
             onChange={handleChange}
             className="font-bricolage text-lg"
@@ -217,7 +218,7 @@ export function GSTVerification({ updateFormData, formData, goNext }) {
           </Label>
           <Input
             id="gstNumber"
-            name="gstNumber"
+            name="gstNumber" autoCapitalize="characters"
             value={gstInfo.gstNumber}
             onChange={handleChange}
             className="font-bricolage text-lg"

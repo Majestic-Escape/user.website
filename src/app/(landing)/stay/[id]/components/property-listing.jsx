@@ -2,9 +2,9 @@
 
 import { counterpartName } from "@/lib/displayName";
 import { useEffect, useState } from "react";
-
-const capitalize = (s) =>
-  typeof s === "string" && s.length ? s[0].toUpperCase() + s.slice(1) : "";
+import { Star } from "lucide-react";
+import { parseFiniteNumber } from "@/lib/format";
+import { placeLine, stayFactsLine } from "@/lib/stay-facts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import BookingWidget from "./booking-widget";
 import PropertyHighlights from "./property-highlights";
@@ -73,50 +73,51 @@ export default function PropertyListing({
 
   const obj = propertyDetails?.bookingType ?? {};
   const manual = Object.keys(obj).filter((key) => obj[key]);
+  const facts = stayFactsLine(propertyDetails);
+  const reviewCount = parseFiniteNumber(propertyDetails?.reviewCount) ?? 0;
+  const rating = parseFiniteNumber(propertyDetails?.averageRating);
+  const hostName = counterpartName(propertyDetails?.host, "your host");
+  const hostInitial = (counterpartName(propertyDetails?.host, "")[0] || "H").toUpperCase();
+  const hostPhoto = propertyDetails?.host?.profilePicture;
   return (
     <div className="max-w-7xl  mx-auto relative">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-6 px-4 md:px-0">
         <div className="md:col-span-2">
           <div className="border-b pb-6 mb-6">
-            <div className="flex items-center gap-4 mt-6">
-              {capitalize(propertyDetails?.placeType)}{" "}
-              {capitalize(propertyDetails?.propertyType)}{" "}
-              in {propertyDetails?.address?.city},{" "}
-              {propertyDetails?.address?.state}
+            {/* Airbnb's order: what and where, the counts, the rating (centred on phones) */}
+            <div className="mt-2 text-center md:mt-6 md:text-left">
+              <h2 className="text-base font-semibold text-absoluteDark md:text-xl">
+                {placeLine(propertyDetails)}
+              </h2>
+              {facts ? <p className="mt-1 text-sm text-stone md:text-base">{facts}</p> : null}
+              {reviewCount > 0 && rating !== null ? (
+                <a
+                  href="#reviews"
+                  // scroll without a #fragment history entry: that entry has no state, so
+                  // Back lost its in-app depth (lib/nav/back) and Next ignores its popstate
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold underline underline-offset-2 md:min-h-0"
+                >
+                  <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+                  {rating.toFixed(1)} · {reviewCount} {reviewCount === 1 ? "review" : "reviews"}
+                </a>
+              ) : null}
             </div>
-            <div className="flex items-center gap-4 mt-6">
-              {propertyDetails?.guests} Guests | {propertyDetails?.beds} Beds |{" "}
-              {propertyDetails?.bedrooms} Bedroom | {propertyDetails?.bathrooms}{" "}
-              Bathroom
-            </div>
-            <div className="flex items-center gap-4 mt-6">
-              <Avatar className="h-8 w-8 md:h-12 md:w-12">
-                <AvatarImage
-                  src="/placeholder.svg?height=40&width=40"
-                  alt="Host"
-                />
-                <AvatarFallback>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    strokeWidth="1.5"
-                    stroke="currentColor"
-                    className="size-6"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-                    />
-                  </svg>
+            <div className="mt-5 flex items-center gap-4 border-t pt-5 md:mt-6 md:border-t-0 md:pt-0">
+              <Avatar className="h-10 w-10 md:h-12 md:w-12">
+                {hostPhoto ? <AvatarImage src={hostPhoto} alt="" className="object-cover" /> : null}
+                <AvatarFallback className="bg-primaryGreen font-semibold text-white">
+                  {hostInitial}
                 </AvatarFallback>
               </Avatar>
               <div>
                 <h2 className="text-base md:text-lg font-medium text-stone">
                   Hosted by{" "}
                   <span className="text-absoluteDark font-semibold">
-                    {counterpartName(propertyDetails?.host, "your host")}
+                    {hostName}
                   </span>
                 </h2>
                 {/* <p className="text-gray-600">2 years hosting</p> */}

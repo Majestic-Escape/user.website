@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addMonths,
   format,
@@ -32,16 +32,45 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { toast } from "sonner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useAuth } from "@/contexts/AuthContext";
+import { USER } from "@/lib/query-presets";
+import { queryKeys } from "@/lib/query-keys";
+import { formatINR, parseFiniteNumber } from "@/lib/format";
 import ConfirmCancelDialog from "@/components/dialog-modal";
 import moment from "moment-timezone";
 import CalendarSyncPanel from "./components/calendar-sync/CalendarSyncPanel";
 import ExplainDialog from "./components/calendar-sync/ExplainDialog";
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+const inrShort = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+// The host's listings for the picker. Under the "hostListings" key so listing
+// edits (which invalidate hostListingsAll) refresh it too.
+// shortcut: first 50 listings only; page through them if a host ever has more.
+async function fetchHostListings(email) {
+  const res = await axios.get(
+    `${API_URL}/properties/user-properties/${encodeURIComponent(email)}`,
+    { headers: authHeaders(), params: { page: 1, limit: 50 } },
+  );
+  return Array.isArray(res.data?.listings) ? res.data.listings : [];
+}
 const FullCalendarPage = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
@@ -51,16 +80,10 @@ const FullCalendarPage = () => {
     to: null,
   });
 
-  const [blockReason, setBlockReason] = useState("");
   const [explainDate, setExplainDate] = useState(null);
-  const [offers, setOffers] = useState([]);
   const [hostBlock, setHostBlock] = useState([]);
-  const [pricing, setPricing] = useState({});
-  const [reservedDates, setReservedDates] = useState([]);
   const [blockedDates, setBlockedDates] = useState([]);
   const [unavailableDates, setUnavailableDates] = useState([]);
-  const [allowBlock, setAllowBlock] = useState(true);
-  const [tab, setTab] = useState("block");
   const arr = [];
   const handlePrevMonth = () => {
     if (currentDate > new Date()) {
@@ -70,7 +93,27 @@ const FullCalendarPage = () => {
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
   const searchParams = useSearchParams();
+  const router = useRouter();
   const propertyId = searchParams.get("propertyId");
+  const hostEmail = useAuth()?.user?.email;
+  // The menu, the dashboard and the KYC page open the calendar without a
+  // listing: it used to show an empty month that could not block anything.
+  // Like Airbnb's calendar, it opens on a listing and has a picker.
+  const listingsQuery = useQuery({
+    queryKey: [...queryKeys.hostListingsAll, hostEmail, "calendar"],
+    queryFn: () => fetchHostListings(hostEmail),
+    enabled: !!hostEmail,
+    ...USER,
+  });
+  const listings = listingsQuery.data ?? [];
+  const listing = listings.find((l) => l._id === propertyId) ?? null;
+  const showListing = (id) =>
+    router.replace(`/host/dashboard/calendar?propertyId=${encodeURIComponent(id)}`, { scroll: false });
+  useEffect(() => {
+    if (propertyId || !listings.length) return;
+    showListing((listings.find((l) => l.status === "active") ?? listings[0])._id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propertyId, listings]);
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("nik", unavailableDates, hostBlock);
   }
@@ -81,14 +124,21 @@ const FullCalendarPage = () => {
   const todayIST = () => {
     return moment().tz("Asia/Kolkata").startOf("day");
   };
+  const twoMonths = useMediaQuery("(min-width: 768px)");
+  // The listing on screen: an answer for one the host has switched away from is dropped.
+  const shownId = useRef(propertyId);
+  shownId.current = propertyId;
   async function fetchDates() {
+    if (!propertyId) return;
+    const id = propertyId;
     try {
       // The host session is sent: a listing that is not public (in review,
       // delisted) has no public calendar — only its host / an admin read it.
       const response = await axios.get(
-        `${API_URL}/booking/blocked-dates/${propertyId}`,
+        `${API_URL}/booking/blocked-dates/${id}`,
         { headers: authHeaders() }
       );
+      if (shownId.current !== id) return;
 
       if (response.status != 200) {
         throw new Error(
@@ -106,6 +156,9 @@ const FullCalendarPage = () => {
     }
   }
   useEffect(() => {
+    // switching listings: never show the previous listing's booked / blocked days under the new name
+    setUnavailableDates([]);
+    setHostBlock([]);
     fetchDates();
   }, [propertyId]);
   // Calendar sync lives in <CalendarSyncPanel/> (SyncGuard). The page no
@@ -243,21 +296,6 @@ const FullCalendarPage = () => {
       saveBlockedDates(propertyId, dateRange.from, dateRange.to);
     }
     setIsDialogOpen(false);
-    setBlockReason("");
-  };
-
-  const handleReserveDates = () => {
-    if (dateRange.from && dateRange.to) {
-      const dates = eachDayOfInterval({
-        start: dateRange.from,
-        end: dateRange.to,
-      });
-
-      setReservedDates([...reservedDates, ...dates]);
-    } else if (dateRange.from) {
-      setReservedDates([...reservedDates, dateRange.from]);
-    }
-    setIsDialogOpen(false);
   };
 
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
@@ -274,9 +312,9 @@ const FullCalendarPage = () => {
     const monthDays = eachDayOfInterval({ start: monthStart, end: monthEnd });
 
     return (
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-          <div key={day} className="text-center font-semibold p-2">
+          <div key={day} className="py-2 text-center text-xs font-semibold sm:text-sm">
             {day}
           </div>
         ))}
@@ -290,9 +328,14 @@ const FullCalendarPage = () => {
             isSameDay(date.toString(), day)
           );
           const isBlocked = hostBlock.some((date) => isSameDay(date, day));
-          const dayPrice = pricing[format(day, "yyyy-MM-dd")] || "";
           const today = todayIST();
           const isUnable = toIST(day).isBefore(today);
+          // One line under the date: the state, or the nightly price on a free
+          // future day (it used to print a literal "$" on every day). Phones
+          // get the short form (₹5K, ₹1.3L): "₹5,000" is wider than a day there.
+          const price =
+            isReserved || isBlocked || isUnable ? null : parseFiniteNumber(listing?.basePrice);
+          const note = isReserved ? "Booked" : isBlocked ? "Blocked" : null;
 
           if (new Date().getMonth() == new Date(day).getMonth()) {
             if (day > monthStart && day < currentDate) {
@@ -319,19 +362,16 @@ const FullCalendarPage = () => {
               <span className="absolute top-1 left-1 text-sm font-semibold">
                 {format(day, "d")}
               </span>
-              <span className="absolute bottom-1 right-1 text-xs font-medium">
-                ${dayPrice}
-              </span>
-              {isReserved && (
-                <span className="absolute bottom-1 left-1 text-xs font-medium">
-                  Reserved
+              {note || price !== null ? (
+                <span className="absolute inset-x-0.5 bottom-1 truncate text-center text-[10px] font-medium tabular-nums sm:text-xs">
+                  {note ?? (
+                    <>
+                      <span className="sm:hidden">{inrShort.format(price)}</span>
+                      <span className="hidden sm:inline">{formatINR(price)}</span>
+                    </>
+                  )}
                 </span>
-              )}
-              {isBlocked && (
-                <span className="absolute bottom-1 left-1 text-xs font-medium">
-                  Blocked
-                </span>
-              )}
+              ) : null}
             </Button>
           );
         })}
@@ -339,98 +379,23 @@ const FullCalendarPage = () => {
     );
   };
 
-  const handleAddOffer = (offer) => {
-    setOffers([...offers, offer]);
-  };
-
-  const handleRemoveOffer = (offerId) => {
-    setOffers(offers.filter((offer) => offer.id !== offerId));
-  };
-
-  const handleSetPricing = (date, price) => {
-    setPricing({ ...pricing, [format(date, "yyyy-MM-dd")]: price });
-  };
-
+  // Blocking is the dialog's only action (reserve, offers and per-day pricing
+  // were never saved anywhere and are gone).
   const handleDialogSubmit = () => {
-    const selectedTab = tab;
-
-    if (selectedTab === "block") {
-      // const dateDays = eachDayOfInterval({
-      //   start: dateRange.from,
-      //   end: dateRange.to,
-      // });
-      // process.env.ENV === 'dev' && if (process.env.NEXT_PUBLIC_ENV === "dev") {
-
-      // let hasOverlap = false; // use local variable
-
-      // for (let i = 1; i < dateDays.length; i++) {
-      //   const dateStr = dateDays[i].toISOString().split("T")[0];
-
-      //   if (hostBlock.includes(dateStr) || unavailableDates.includes(dateStr)) {
-      //     toast.error("Selected dates overlap with existing reserved date");
-      //     hasOverlap = true;
-      //     break;
-      //   }
-      // }
-
-      // if (!hasOverlap) {
-
-      const dateDays = eachDayOfInterval({
-        start: dateRange.from,
-        end: dateRange.to,
-      });
-      const formatRevDate = (date) => {
-        return date ? format(date, "yyyy-MM-dd") : "";
-      };
-      // Convert selected range to "yyyy-mm-dd"
-      const selectedRange = dateDays.map((d) => formatRevDate(d));
-
-      // Check overlap with existing reserved or host-blocked dates
-      const hasOverlap = selectedRange.some((d) =>
-        unavailableDates.includes(d)
-      );
-
-      console.log(
-        "what is this",
-        selectedRange,
-        unavailableDates,
-        dateRange.from,
-        dateRange.to
-      );
-      if (hasOverlap) {
-        toast.error(
-          "Selected dates overlap with existing reserved/blocked dates."
-        );
-        return; // ❌ Stop processing
-      }
-      handleBlockDates();
-      // }
-    } else if (selectedTab === "reserve") {
-      handleReserveDates();
-    } else if (selectedTab === "offer") {
-      const offerName = document.getElementById("offerName").value;
-      const offerDiscount = document.getElementById("offerDiscount").value;
-      handleAddOffer({
-        id: Date.now(),
-        name: offerName,
-        discount: offerDiscount,
-      });
-    } else if (selectedTab === "pricing") {
-      const price = document.getElementById("price").value;
-      if (dateRange.from && dateRange.to) {
-        const dates = eachDayOfInterval({
-          start: dateRange.from,
-          end: dateRange.to,
-        });
-        dates.forEach((date) => handleSetPricing(date, price));
-      } else if (dateRange.from) {
-        handleSetPricing(dateRange.from, price);
-      }
+    const selectedRange = eachDayOfInterval({
+      start: dateRange.from,
+      end: dateRange.to,
+    }).map((d) => format(d, "yyyy-MM-dd"));
+    // Check overlap with existing reserved or host-blocked dates
+    if (selectedRange.some((d) => unavailableDates.includes(d))) {
+      toast.error("Selected dates overlap with existing reserved/blocked dates.");
+      return;
     }
+    handleBlockDates();
   };
 
   return (
-    <div className="container mx-auto p-4">
+    <div className="container mx-auto px-0 py-4 sm:p-4">
       <ConfirmCancelDialog
         choice={"Unblock"}
         open={confirmDialogOpen}
@@ -444,29 +409,68 @@ const FullCalendarPage = () => {
           setConfirmDialogOpen(false);
         }}
       />
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bricolage font-semibold">Calendar</h1>
+        {listings.length ? (
+          <Select value={listing ? propertyId : undefined} onValueChange={showListing}>
+            <SelectTrigger aria-label="Listing" className="h-[44px] w-full sm:w-80">
+              <SelectValue placeholder="Choose a listing" />
+            </SelectTrigger>
+            <SelectContent>
+              {listings.map((l) => (
+                <SelectItem key={l._id} value={l._id}>
+                  {l.title || "Untitled listing"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
+      </div>
+      {!propertyId ? (
+        listingsQuery.isError ? (
+          <Card className="p-6 text-center">
+            <p className="font-medium">We couldn&apos;t load your listings.</p>
+            <Button className="mt-4 min-h-[44px]" variant="outline" onClick={() => listingsQuery.refetch()}>
+              Try again
+            </Button>
+          </Card>
+        ) : listingsQuery.isSuccess && !listings.length ? (
+          <Card className="p-6 text-center">
+            <p className="font-medium">You don&apos;t have a listing yet.</p>
+            <p className="mt-1 text-sm text-gray-600">Its calendar shows up here once you create one.</p>
+            <Button asChild className="mt-4 min-h-[44px]">
+              <Link href="/host/dashboard/add-listing">Create a listing</Link>
+            </Button>
+          </Card>
+        ) : (
+          <div role="status" aria-label="Loading your calendar" className="h-[420px] rounded-xl bg-gray-100 animate-pulse motion-reduce:animate-none" />
+        )
+      ) : (
+      <>
       <Card className="w-full mb-6">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>{format(currentDate, "MMMM yyyy")}</CardTitle>
           <div>
-            <Button variant="outline" size="icon" onClick={handlePrevMonth}>
+            <Button variant="outline" size="icon" className="h-[44px] w-[44px]" aria-label="Previous month" onClick={handlePrevMonth}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button
               variant="outline"
               size="icon"
+              aria-label="Next month"
               onClick={handleNextMonth}
-              className="ml-2"
+              className="ml-2 h-[44px] w-[44px]"
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         </CardHeader>
-        <CardContent>{renderCalendar()}</CardContent>
+        <CardContent className="px-1.5 sm:p-6 sm:pt-0">{renderCalendar()}</CardContent>
         <CardFooter className="flex justify-between">
           <div className="flex items-center space-x-4">
             <div className="flex items-center">
               <span className="inline-block w-4 h-4 bg-green-500 mr-2"></span>
-              <span className="text-sm font-medium">Reserved</span>
+              <span className="text-sm font-medium">Booked</span>
             </div>
             <div className="flex items-center">
               <span className="inline-block w-4 h-4 bg-red-400 mr-2"></span>
@@ -479,44 +483,16 @@ const FullCalendarPage = () => {
 
       <CalendarSyncPanel propertyId={propertyId} onAvailabilityChanged={fetchDates} />
       <ExplainDialog propertyId={propertyId} date={explainDate} onOpenChange={(o) => !o && setExplainDate(null)} />
-
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Current Offers</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {offers.length === 0 ? (
-            <p>No current offers</p>
-          ) : (
-            <ul>
-              {offers.map((offer) => (
-                <li
-                  key={offer.id}
-                  className="flex justify-between items-center mb-2"
-                >
-                  <span>
-                    {offer.name} - {offer.discount}% off
-                  </span>
-                  <Button
-                    variant="destructive"
-                    onClick={() => handleRemoveOffer(offer.id)}
-                  >
-                    Remove
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      </>
+      )}
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle>Manage Date</DialogTitle>
+            <DialogTitle>Block nights</DialogTitle>
             <DialogDescription>
-              Block, reserve dates, add offers, or set pricing for the selected
-              date range.
+              Guests can&apos;t book the nights you block. You can unblock them
+              any time from this calendar.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -524,7 +500,7 @@ const FullCalendarPage = () => {
               mode="range"
               selected={dateRange}
               onSelect={setDateRange}
-              numberOfMonths={2}
+              numberOfMonths={twoMonths ? 2 : 1}
               disabled={[
                 { before: new Date() }, // disable past dates
                 ...unavailableDates.map((d) => new Date(d)), // disable specific unavailable dates
@@ -532,58 +508,13 @@ const FullCalendarPage = () => {
               ]}
               className="rounded-md border"
             />
-            <Tabs defaultValue="block" onValueChange={setTab}>
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="block">Block</TabsTrigger>
-                {/* <TabsTrigger value="reserve">Reserve</TabsTrigger> */}
-                {/* <TabsTrigger value="offer">Offer</TabsTrigger>
-                <TabsTrigger value="pricing">Pricing</TabsTrigger> */}
-              </TabsList>
-              <TabsContent value="block">
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="reason" className="text-right">
-                    Reason
-                  </Label>
-                  <Input
-                    id="reason"
-                    value={blockReason}
-                    onChange={(e) => setBlockReason(e.target.value)}
-                    className="col-span-3"
-                  />
-                </div>
-              </TabsContent>
-              <TabsContent value="reserve">
-                <p>Click submit to reserve the selected date range.</p>
-              </TabsContent>
-              {/* <TabsContent value="offer">
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="offerName" className="text-right">
-                    Offer Name
-                  </Label>
-                  <Input id="offerName" className="col-span-3" />
-                  <Label htmlFor="offerDiscount" className="text-right">
-                    Discount %
-                  </Label>
-                  <Input
-                    id="offerDiscount"
-                    type="number"
-                    className="col-span-3"
-                  />
-                </div>
-              </TabsContent>
-              <TabsContent value="pricing">
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="price" className="text-right">
-                    Price
-                  </Label>
-                  <Input id="price" type="number" className="col-span-3" />
-                </div>
-              </TabsContent> */}
-            </Tabs>
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+              Cancel
+            </Button>
             <Button type="submit" onClick={handleDialogSubmit}>
-              Submit
+              Block nights
             </Button>
           </DialogFooter>
         </DialogContent>

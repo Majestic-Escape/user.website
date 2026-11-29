@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { steps } from "./steps/steps";
 import { StepIndicator } from "./components/step-indicator";
+import { StepProgressLine } from "../add-listing/components/step-indicator";
 import { KycVerifiedState } from "./components/kyc-verified";
 import { redirect, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -346,6 +347,7 @@ export default function KYC() {
       </main>
 
       <footer data-chrome-bar="bottom" className="bg-white w-screen z-10 bottom-0 fixed right-0 left-0 border-t-4 border-t-gray-200 p-4">
+        <StepProgressLine currentStep={currentStep} totalSteps={steps.length} />
         {/* No inner px below 360: footer p-4 + px-4 left "Back" 1px from the w-48 "Next". */}
         <div className="container max-w-7xl mx-auto [@media(min-width:360px)]:px-4 flex justify-between items-center">
           <Button

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReservationCards } from "@/components/host/reservation-cards";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -253,6 +254,117 @@ export default function ReservationsPage() {
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log(bookings);
   }
+  // One actions menu for the table row and the phone card (same items, same rules).
+  const renderActions = (booking, triggerCls = "h-8 w-8 p-0") => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className={triggerCls}>
+          <span className="sr-only">Open menu</span>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuItem
+          onClick={() => {
+            router.push(
+              `/host/dashboard/booking-details?booking=${booking?._id}`
+            );
+          }}
+        >
+          View Details
+        </DropdownMenuItem>
+        {booking?.propertyId?.bookingType?.manual ? (
+          booking?.status != "confirmed" &&
+          booking?.status != "cancelled" &&
+          booking?.status != "rejected" ? (
+            <>
+              <DropdownMenuItem
+                onClick={() => {
+                  openModal("accept", booking);
+                  // sendConfirmationToUser(
+                  //   booking?._id,
+                  //   booking?.userId?.email,
+                  //   booking?.hostId?.email,
+                  //   booking?.userId?.firstName +
+                  //     " " +
+                  //     booking?.userId?.lastName,
+                  //   booking?.hostId?.firstName +
+                  //     " " +
+                  //     booking?.hostId?.lastName
+                  // );
+                }}
+              >
+                Accept Reservation
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-red-600"
+                onClick={() => {
+                  openModal("reject", booking);
+                  // sendRejectionToUser(
+                  //   booking?._id,
+                  //   booking?.userId?.email,
+                  //   booking?.hostId?.email,
+                  //   booking?.userId?.firstName +
+                  //     " " +
+                  //     booking?.userId?.lastName,
+                  //   booking?.hostId?.firstName +
+                  //     " " +
+                  //     booking?.hostId?.lastName
+                  // );
+                }}
+              >
+                Reject Reservation
+              </DropdownMenuItem>
+            </>
+          ) : booking?.status == "confirmed" &&
+            booking?.status != "rejected" ? (
+            <DropdownMenuItem
+              className="text-red-600"
+              onClick={() => {
+                openModal("cancel", booking);
+                // sendCancelToUser(
+                //   booking?._id,
+                //   booking?.userId?.email,
+                //   booking?.hostId?.email,
+                //   booking?.userId?.firstName +
+                //     " " +
+                //     booking?.userId?.lastName,
+                //   booking?.hostId?.firstName +
+                //     " " +
+                //     booking?.hostId?.lastName
+                // );
+              }}
+            >
+              Cancel Reservation
+            </DropdownMenuItem>
+          ) : null
+        ) : booking?.propertyId?.bookingType?.instantBook &&
+          booking?.status == "confirmed" ? (
+          <DropdownMenuItem
+            className="text-red-600"
+            onClick={() => {
+              openModal("cancel", booking);
+              // sendCancelToUser(
+              //   booking?._id,
+              //   booking?.userId?.email,
+              //   booking?.hostId?.email,
+              //   booking?.userId?.firstName +
+              //     " " +
+              //     booking?.userId?.lastName,
+              //   booking?.hostId?.firstName +
+              //     " " +
+              //     booking?.hostId?.lastName
+              // );
+            }}
+          >
+            Cancel Reservation
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   return (
     <div className="w-full space-y-6">
       <div className="flex justify-between items-center flex-wrap gap-4">
@@ -359,6 +471,7 @@ export default function ReservationsPage() {
         </Select> */}
       </div>
 
+      <div className="hidden md:block">
       <Table className="w-full">
         <TableHeader>
           <TableRow>
@@ -414,119 +527,15 @@ export default function ReservationsPage() {
                 </Badge>
               </TableCell>
               <TableCell>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">Open menu</span>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                    <DropdownMenuItem
-                      onClick={() => {
-                        router.push(
-                          `/host/dashboard/booking-details?booking=${booking?._id}`
-                        );
-                      }}
-                    >
-                      View Details
-                    </DropdownMenuItem>
-                    {booking?.propertyId?.bookingType?.manual ? (
-                      booking?.status != "confirmed" &&
-                      booking?.status != "cancelled" &&
-                      booking?.status != "rejected" ? (
-                        <>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              openModal("accept", booking);
-                              // sendConfirmationToUser(
-                              //   booking?._id,
-                              //   booking?.userId?.email,
-                              //   booking?.hostId?.email,
-                              //   booking?.userId?.firstName +
-                              //     " " +
-                              //     booking?.userId?.lastName,
-                              //   booking?.hostId?.firstName +
-                              //     " " +
-                              //     booking?.hostId?.lastName
-                              // );
-                            }}
-                          >
-                            Accept Reservation
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() => {
-                              openModal("reject", booking);
-                              // sendRejectionToUser(
-                              //   booking?._id,
-                              //   booking?.userId?.email,
-                              //   booking?.hostId?.email,
-                              //   booking?.userId?.firstName +
-                              //     " " +
-                              //     booking?.userId?.lastName,
-                              //   booking?.hostId?.firstName +
-                              //     " " +
-                              //     booking?.hostId?.lastName
-                              // );
-                            }}
-                          >
-                            Reject Reservation
-                          </DropdownMenuItem>
-                        </>
-                      ) : booking?.status == "confirmed" &&
-                        booking?.status != "rejected" ? (
-                        <DropdownMenuItem
-                          className="text-red-600"
-                          onClick={() => {
-                            openModal("cancel", booking);
-                            // sendCancelToUser(
-                            //   booking?._id,
-                            //   booking?.userId?.email,
-                            //   booking?.hostId?.email,
-                            //   booking?.userId?.firstName +
-                            //     " " +
-                            //     booking?.userId?.lastName,
-                            //   booking?.hostId?.firstName +
-                            //     " " +
-                            //     booking?.hostId?.lastName
-                            // );
-                          }}
-                        >
-                          Cancel Reservation
-                        </DropdownMenuItem>
-                      ) : null
-                    ) : booking?.propertyId?.bookingType?.instantBook &&
-                      booking?.status == "confirmed" ? (
-                      <DropdownMenuItem
-                        className="text-red-600"
-                        onClick={() => {
-                          openModal("cancel", booking);
-                          // sendCancelToUser(
-                          //   booking?._id,
-                          //   booking?.userId?.email,
-                          //   booking?.hostId?.email,
-                          //   booking?.userId?.firstName +
-                          //     " " +
-                          //     booking?.userId?.lastName,
-                          //   booking?.hostId?.firstName +
-                          //     " " +
-                          //     booking?.hostId?.lastName
-                          // );
-                        }}
-                      >
-                        Cancel Reservation
-                      </DropdownMenuItem>
-                    ) : null}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {renderActions(booking)}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      </div>
+      {/* phones: cards (components/host/reservation-cards) */}
+      <ReservationCards bookings={bookings} actions={(b) => renderActions(b, "h-[44px] w-[44px] p-0")} />
     </div>
   );
 }
