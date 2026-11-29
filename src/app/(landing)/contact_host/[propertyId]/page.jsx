@@ -550,8 +550,9 @@ export default function ContactHostPage() {
                     </button>
                   )}
                 </PopoverTrigger>
+                {/* above the phone message sheet (z-[1003]); at z-200 it opened unseen behind it */}
                 <PopoverContent
-                  className="w-auto max-w-[95vw] p-4 z-[200]"
+                  className="w-auto max-w-[95vw] p-4 z-[1010]"
                   align="end"
                   sideOffset={6}
                 >
