@@ -227,8 +227,10 @@ export default function StayCard({ property, includeTaxes, priority = false, dis
             <div className="mt-1 flex items-baseline justify-between gap-2">
               <h3 className="min-w-0 font-medium text-graphite">
                 <span className="block truncate text-ellipsis whitespace-nowrap">
-                  {convertToUpperCase(property?.propertyType)} in{" "}
-                  {convertToUpperCase(cityShown)}
+                  {/* "Villa in Panaji"; a stay without a type read "in Panaji" */}
+                  {[convertToUpperCase(property?.propertyType), convertToUpperCase(cityShown)].filter(Boolean).join(" in ") ||
+                    property?.title ||
+                    "Stay"}
                 </span>
               </h3>
               {rating ? (

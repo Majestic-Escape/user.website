@@ -10,7 +10,7 @@
 // Only same-origin paths are ever followed: an attacker cannot use
 // /login?returnUrl=https://evil.example to bounce a signed-in user off-site.
 import type { useRouter } from "next/navigation";
-import { navDepth, stepsBackTo } from "@/lib/nav/back";
+import { navDepth, replaceTo, stepsBackTo } from "@/lib/nav/back";
 
 const RETURN_KEY = "me:returnTo";
 const ACTION_KEY = "me:pendingAction";
@@ -142,7 +142,7 @@ export function finishSignIn(router: Router, target: string) {
   }
   store(FROM_KEY, null);
   if (steps) window.history.go(-steps);
-  else router.replace(target);
+  else replaceTo(router, target);
 }
 
 // The pending action for this page, if any — removed on read so it replays

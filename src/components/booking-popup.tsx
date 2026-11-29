@@ -44,7 +44,7 @@ export function BookingPopup({ isOpen, onClose }: BookingPopupProps) {
             Log in
           </Button>
           <Button type="button" onClick={handleRegister}>
-            Register
+            Sign up
           </Button>
         </DialogFooter>
       </DialogContent>

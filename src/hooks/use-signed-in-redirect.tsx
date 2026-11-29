@@ -23,6 +23,7 @@ import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCheckToken } from "@/services/useCheckToken";
 import { takeReturnPath } from "@/lib/auth-return";
+import { replaceTo } from "@/lib/nav/back";
 import { isRecentlyVerified, markVerified, readStoredToken, runVerificationOnce } from "@/lib/session";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -58,7 +59,7 @@ export function useSignedInRedirect(destination: () => string): boolean {
         ]);
       }
       if (cancelled) return;
-      if (isRecentlyVerified(token)) router.replace(destination());
+      if (isRecentlyVerified(token)) replaceTo(router, destination());
       else setSignedInAtLoad(false);
     })();
     return () => {

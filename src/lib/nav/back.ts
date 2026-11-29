@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 const KEY = "meDepth";
 let current = -1; // depth of the entry on screen; -1 before this load's first page
 let first = -1; // depth of this page load's first entry: older entries belong to earlier loads
+let replacing = false; // the next page change replaces the entry on screen (no new history entry)
 
 /** Mounted once (root layout). */
 export function NavDepth() {
@@ -23,9 +24,12 @@ export function NavDepth() {
     if (typeof state?.[KEY] === "number") {
       current = state[KEY]; // back / forward / reload onto a known entry
       if (first < 0) first = current;
+      replacing = false;
       return;
     }
-    if (current < 0) {
+    if (replacing) {
+      replacing = false; // same depth as the entry it replaced
+    } else if (current < 0) {
       // A fresh document. It still has an in-app page behind it when it was
       // reached from this site in the same tab: a full page load between our
       // own pages (Next falls back to one when its data request fails, as seen
@@ -57,6 +61,17 @@ export function canGoBackInApp(): boolean {
   if (typeof window === "undefined") return false;
   const depth = window.history.state?.[KEY];
   return typeof depth === "number" && depth > 0;
+}
+
+/** router.replace to another page without counting it as a step (a redirect
+ * after sign-in would otherwise give the page a Back that leaves the site). */
+export function replaceTo(router: { replace: (href: string) => void }, href: string) {
+  try {
+    replacing = new URL(href, window.location.href).pathname !== window.location.pathname;
+  } catch {
+    replacing = false;
+  }
+  router.replace(href);
 }
 
 export function goBack(router: { back: () => void; push: (href: string) => void }) {
