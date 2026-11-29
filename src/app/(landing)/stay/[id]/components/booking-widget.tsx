@@ -30,7 +30,9 @@ import {
   bookedSet,
   formatStayDay,
   formatStayRange,
+  CHECKOUT_ONLY_NOTE,
   hasBookedNight,
+  isCheckoutOnly,
   isFullRange,
   nightsOf,
   nightsText,
@@ -265,6 +267,13 @@ export default function BookingWidget({
   const totalGuests = guests.adults + guests.children;
   const filename = propertyImages?.[0]?.split("/").pop() ?? "";
   const disabledDay = useMemo(() => stayDayDisabled(range, booked, focus), [range.from, range.to, booked, focus]); // eslint-disable-line react-hooks/exhaustive-deps
+  // check-out-only days (a booked night after a free one): tooltip, and a note
+  // when one is tapped as a check-in (the tap itself is refused)
+  const checkoutOnlyDay = useMemo(() => (d: Date) => isCheckoutOnly(d, booked), [booked]);
+  const [dateNote, setDateNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!calendarOpen) setDateNote(null);
+  }, [calendarOpen]);
 
   // A range that got booked meanwhile is not published as a checkout link: the
   // phone bar then offers "Check availability" (the date sheet says why).
@@ -482,7 +491,7 @@ export default function BookingWidget({
                 {full ? nightsText(nights) : range.from ? "Select check-out date" : "Select dates"}
               </h3>
               <p className="mt-1 text-sm text-stone">
-                {full ? formatStayRange(range.from as Date, range.to as Date) : "Add your travel dates for exact pricing"}
+                {full ? formatStayRange(range.from as Date, range.to as Date) : dateNote ?? "Add your travel dates for exact pricing"}
               </p>
             </div>
             {/* The calendar is always rendered, so the popover keeps its size (no
@@ -495,10 +504,31 @@ export default function BookingWidget({
                   <p className="mt-2 text-sm text-graphite">Loading dates…</p>
                 </div>
               ) : null}
-              <StayCalendar range={range} onChange={(r) => acceptablePick(r, booked) && onDateSelect(r)} focus={focus} disabled={disabledDay} months={2} toMonth={null} />
+              <StayCalendar
+                range={range}
+                onChange={(r) => {
+                  if (acceptablePick(r, booked)) {
+                    setDateNote(null);
+                    onDateSelect(r);
+                  } else if (r.from && isCheckoutOnly(r.from, booked)) setDateNote(CHECKOUT_ONLY_NOTE);
+                }}
+                focus={focus}
+                disabled={disabledDay}
+                checkoutOnly={checkoutOnlyDay}
+                months={2}
+                toMonth={null}
+              />
             </div>
             <div className="flex items-center justify-between gap-4 px-6 pb-5 pt-2 [@media(max-height:700px)]:pb-3">
-              <button type="button" className={textButtonCls} disabled={!range.from} onClick={() => onDateSelect(undefined)}>
+              <button
+                type="button"
+                className={textButtonCls}
+                disabled={!range.from}
+                onClick={() => {
+                  setDateNote(null);
+                  onDateSelect(undefined);
+                }}
+              >
                 Clear dates
               </button>
               <button type="button" className={cn(darkButtonCls, "h-10 px-5 text-sm")} onClick={() => setCalendarOpen(false)}>

@@ -92,7 +92,10 @@ export function stayDayDisabled(range: StayRange, booked: ReadonlySet<string>, f
     if (ends.includes(k)) return false;
     if (day < today) return true;
     if (checkout && day > checkout) return limit !== null && k > limit;
-    return booked.has(k);
+    // a booked night right after a free one stays drawn available: it is a fine
+    // check-out day (Airbnb's "Checkout only"); a check-in tap on it is refused
+    // by acceptablePick and the calendar says why (CHECKOUT_ONLY_NOTE)
+    return booked.has(k) && !isCheckoutOnly(day, booked, today);
   };
 }
 
@@ -101,6 +104,19 @@ export function acceptablePick(next: StayRange, booked: ReadonlySet<string>, tod
   if (!next.from || next.to) return true;
   return !(next.from < today || booked.has(dayKey(next.from)));
 }
+
+/**
+ * A booked night right after a free night that is not in the past: a stay can
+ * END that day (guests leave in the morning) but cannot start it.
+ */
+export function isCheckoutOnly(day: Date, booked: ReadonlySet<string>, today: Date = startOfToday()): boolean {
+  if (!booked.has(dayKey(day))) return false;
+  const prev = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1);
+  return prev >= today && !booked.has(dayKey(prev));
+}
+
+/** Shown when a check-out-only day is tapped as a check-in. */
+export const CHECKOUT_ONLY_NOTE = "That date is check-out only. Pick another check-in.";
 
 /** Days struck through: their night is booked (shown as unavailable). */
 export function isBookedDay(day: Date, booked: ReadonlySet<string>): boolean {
