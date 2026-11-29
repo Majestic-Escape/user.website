@@ -11,7 +11,7 @@ import StayCalendar from "@/components/search/stay-calendar";
 import { BookingSheet } from "@/components/booking/booking-sheet";
 import { darkButtonCls, textButtonCls } from "@/components/booking/styles";
 import { formatINR } from "@/lib/format";
-import { acceptablePick, formatStayDay, formatStayRange, hasBookedNight, isFullRange, nightsOf, nightsText, stayDayDisabled, type StayRange } from "@/lib/booking/stay-dates";
+import { acceptablePick, CHECKOUT_ONLY_NOTE, formatStayDay, formatStayRange, hasBookedNight, isCheckoutOnly, isFullRange, nightsOf, nightsText, stayDayDisabled, type StayRange } from "@/lib/booking/stay-dates";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 // From 768 px, read at first render (this sheet renders nothing until opened,
@@ -59,6 +59,8 @@ export default function StayDatesSheet({
   returnFocus?: () => HTMLElement | null;
 }) {
   const [draft, setDraft] = React.useState<StayRange>(value);
+  // why the last tap did nothing (a check-out-only day tapped as a check-in)
+  const [note, setNote] = React.useState<string | null>(null);
   const [months, setMonths] = React.useState(FIRST_MONTHS);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   // From 768 px it is a dialog: two months side by side with arrows (Airbnb
@@ -93,6 +95,7 @@ export default function StayDatesSheet({
   useIsoLayoutEffect(() => {
     if (!open) return;
     setDraft({ from: value.from, to: value.to });
+    setNote(null);
     const at = value.from ? differenceInCalendarMonths(startOfMonth(value.from), startOfMonth(startOfToday())) : 0;
     setMonths(Math.min(MAX_MONTHS, Math.max(FIRST_MONTHS, at + 2)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,6 +119,7 @@ export default function StayDatesSheet({
   }, [open, monthsReady]);
 
   const disabled = React.useMemo(() => stayDayDisabled(draft, booked), [draft, booked]);
+  const checkoutOnly = React.useMemo(() => (d: Date) => isCheckoutOnly(d, booked), [booked]);
   const nights = nightsOf(draft);
   const full = isFullRange(draft);
   // picked while the booked nights were still loading, then found taken
@@ -125,9 +129,11 @@ export default function StayDatesSheet({
     ? "Some of those nights are booked. Pick other dates."
     : full
     ? formatStayRange(draft.from, draft.to)
-    : draft.from
-      ? `${formatStayDay(draft.from)} – add check-out`
-      : "Add your travel dates for exact pricing";
+    : note
+      ? note
+      : draft.from
+        ? `${formatStayDay(draft.from)} – add check-out`
+        : "Add your travel dates for exact pricing";
 
   return (
     <BookingSheet
@@ -140,7 +146,15 @@ export default function StayDatesSheet({
       title={title}
       subtitle={<span aria-live="polite">{subtitle}</span>}
       headerAction={
-        <button type="button" className={textButtonCls} disabled={!draft.from} onClick={() => setDraft({ from: undefined, to: undefined })}>
+        <button
+          type="button"
+          className={textButtonCls}
+          disabled={!draft.from}
+          onClick={() => {
+            setNote(null);
+            setDraft({ from: undefined, to: undefined });
+          }}
+        >
           Clear dates
         </button>
       }
@@ -189,9 +203,13 @@ export default function StayDatesSheet({
         <StayCalendar
           range={draft}
           onChange={(r) => {
-            if (acceptablePick(r, booked)) setDraft(r);
+            if (acceptablePick(r, booked)) {
+              setNote(null);
+              setDraft(r);
+            } else if (r.from && isCheckoutOnly(r.from, booked)) setNote(CHECKOUT_ONLY_NOTE);
           }}
           disabled={disabled}
+          checkoutOnly={checkoutOnly}
           layout={wide ? "pages" : "list"}
           months={wide ? 2 : months}
           toMonth={null}

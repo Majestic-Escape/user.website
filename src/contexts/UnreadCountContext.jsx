@@ -184,12 +184,21 @@ export function UnreadCountProvider({ children }) {
     socket.on("connect", handleReconnect);
     socketListenerRef.current = true;
 
-    // Request notification permission
-    if ("Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission().catch(() => {});
-    }
+    // Notification permission: asked from a tap on a messages page only.
+    // Asked on page load it was rejected by Firefox and Safari (no user
+    // gesture: console error, notifications never worked there) and popped
+    // up unprompted in Chrome on whatever page the guest was reading.
+    const askOnTap = () => {
+      const p = window.location.pathname;
+      if (!p.startsWith("/messages") && !p.startsWith("/host/inbox")) return;
+      window.removeEventListener("pointerdown", askOnTap);
+      if (Notification.permission === "default") Notification.requestPermission().catch(() => {});
+    };
+    const canAsk = "Notification" in window && Notification.permission === "default";
+    if (canAsk) window.addEventListener("pointerdown", askOnTap);
 
     return () => {
+      if (canAsk) window.removeEventListener("pointerdown", askOnTap);
       socket.off("unread:update", handleUnreadUpdate);
       socket.off("connect", handleReconnect);
       socketListenerRef.current = false;

@@ -93,12 +93,27 @@ check("nights / full range", () => {
 
 const booked = D.bookedSet(["2026-12-05", "2026-12-06", "2026-12-10"]);
 
-check("check-in: past days and booked nights are off, others on", () => {
+check("check-in: past days and fully booked days are off; check-out-only days stay on", () => {
   const off = D.stayDayDisabled({}, booked, "from", today);
   assert.equal(off(day("2026-11-30")), true, "past");
   assert.equal(off(day("2026-12-01")), false, "today can be a check-in");
-  assert.equal(off(day("2026-12-05")), true, "booked night");
+  assert.equal(off(day("2026-12-05")), false, "booked night after a free one: check-out only, drawn available");
+  assert.equal(off(day("2026-12-06")), true, "booked night after a booked one");
+  assert.equal(off(day("2026-12-10")), false, "check-out only");
   assert.equal(off(day("2026-12-07")), false);
+  // ...but a check-in tap on a check-out-only day is refused
+  assert.equal(D.acceptablePick({ from: day("2026-12-05"), to: undefined }, booked, today), false);
+});
+
+check("isCheckoutOnly: a booked night right after a free, non-past night", () => {
+  assert.equal(D.isCheckoutOnly(day("2026-12-05"), booked, today), true);
+  assert.equal(D.isCheckoutOnly(day("2026-12-06"), booked, today), false, "night before is booked");
+  assert.equal(D.isCheckoutOnly(day("2026-12-10"), booked, today), true);
+  assert.equal(D.isCheckoutOnly(day("2026-12-07"), booked, today), false, "not booked");
+  // booked today: the night before is past, so nobody can check out here from a new stay
+  assert.equal(D.isCheckoutOnly(day("2026-12-01"), D.bookedSet(["2026-12-01"]), today), false);
+  assert.equal(D.stayDayDisabled({}, D.bookedSet(["2026-12-01"]), "from", today)(day("2026-12-01")), true);
+  assert.equal(typeof D.CHECKOUT_ONLY_NOTE, "string");
 });
 
 check("check-out: up to and including the first booked night, nothing later", () => {
@@ -121,8 +136,11 @@ check("full range + focus 'to' edits the check-out with the same limit", () => {
   const r = { from: day("2026-12-02"), to: day("2026-12-03") };
   assert.equal(D.stayDayDisabled(r, booked, "to", today)(day("2026-12-06")), true);
   assert.equal(D.stayDayDisabled(r, booked, "to", today)(day("2026-12-05")), false);
-  // focus 'from' with a full range: next tap is a new check-in
-  assert.equal(D.stayDayDisabled(r, booked, "from", today)(day("2026-12-05")), true);
+  // focus 'from' with a full range: next tap is a new check-in (check-out-only stays drawn available,
+  // the tap is refused; a fully booked day is off)
+  assert.equal(D.stayDayDisabled(r, booked, "from", today)(day("2026-12-05")), false);
+  assert.equal(D.stayDayDisabled(r, booked, "from", today)(day("2026-12-06")), true);
+  assert.equal(D.acceptablePick(nextRange(r, day("2026-12-05"), "from"), booked, today), false);
 });
 
 check("picked days are never drawn unavailable; a booked check-in pick is dropped", () => {
@@ -151,6 +169,8 @@ check("picking flow end to end never produces a range over a booked night", () =
     const from = new Date(2026, 11, a);
     if (D.stayDayDisabled({}, booked, "from", today)(from)) continue;
     const r1 = nextRange({ from: undefined, to: undefined }, from, "from");
+    // the UI drops a refused check-in tap (check-out-only days)
+    if (!D.acceptablePick(r1, booked, today)) continue;
     const off = D.stayDayDisabled(r1, booked, "from", today);
     for (let b = a + 1; b <= 40; b++) {
       const to = new Date(2026, 11, b);
