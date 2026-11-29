@@ -15,7 +15,7 @@
 // install / build, so a build never ships without the fix unnoticed.
 //   node scripts/patch-react-hydration-replay.mjs           apply (or confirm)
 //   node scripts/patch-react-hydration-replay.mjs --check   verify only
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -45,6 +45,7 @@ const targets = [
 ];
 
 let failed = false;
+let applied = false;
 for (const { file, indent, fiber, caseIndent } of targets) {
   const path = join(dir, file);
   const src = readFileSync(path, "utf8");
@@ -63,6 +64,14 @@ for (const { file, indent, fiber, caseIndent } of targets) {
     .replace(defAnchor, fn(indent) + defAnchor)
     .replace(replayAnchor, `${caseIndent}case 5:\n${caseIndent}  resetHooksOnUnwind(${fiber});\n${caseIndent}  ${FIX}(${fiber});\n${caseIndent}default:`);
   writeFileSync(path, out);
+  applied = true;
   console.log(`react hydration replay fix: applied to ${file}`);
+}
+if (applied) {
+  // webpack's persistent cache treats node_modules as unchanged while the
+  // package version is (Vercel restores it between builds): drop the compiled
+  // cache, or the next build reuses the unpatched React.
+  rmSync(join(process.cwd(), ".next", "cache", "webpack"), { recursive: true, force: true });
+  console.log("react hydration replay fix: cleared .next/cache/webpack");
 }
 if (failed) process.exit(1);
