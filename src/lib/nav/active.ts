@@ -16,6 +16,9 @@ function matches(pathname: string, href: string, exact?: boolean): boolean {
 /** The href of the item that is active for `pathname`, or null. */
 export function activeHref(pathname: string | null | undefined, items: NavMatch[]): string | null {
   if (!pathname) return null;
+  // Vercel renders its regenerated (ISR) copy of the home page for "/index", so usePathname() says "/index" there
+  // and the Explore tab lost its highlight (React keeps server attributes on hydration). It is the home page.
+  if (pathname === "/index") pathname = "/";
   let best: string | null = null;
   let bestLen = -1;
   for (const item of items) {
