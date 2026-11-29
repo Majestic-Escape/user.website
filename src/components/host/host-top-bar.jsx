@@ -1,14 +1,24 @@
 "use client";
 
-// Top bar of the host dashboard and inbox (both layouts share it). Phones get
-// the breadcrumb only (their navigation is the bottom tab bar); md and up add
-// the sidebar toggle, "Switch to Traveling" and the account menu.
+// Top of the host dashboard and inbox (both layouts share it).
+// Phones: the breadcrumb only (their navigation is the bottom tab bar).
+// md and up: Airbnb's hosting header, 64 px (the inbox sizes its panes from
+// it): logo · Home / Bookings / Listings / Messages · "Switch to travelling"
+// (lg+; it is in the menu below that) and the menu pill with the rest
+// (components/host/host-nav). The breadcrumb moves into the page there
+// (layout), as its title.
 // Breadcrumbs read as words ("Dashboard › Bookings › Review guest"), the
 // ancestors are links, and ids in the URL show as "Details".
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { UserDropdownMenu } from "@/components/host-dropdown-menu";
+import CountBadge, { countLabel } from "@/components/nav/count-badge";
+import { useUnreadCount } from "@/contexts/UnreadCountContext";
+import { useMessagingEnabled } from "@/lib/use-messaging-enabled";
+import { activeHref } from "@/lib/nav/active";
+import { cn } from "@/lib/utils";
+import { HOST_INBOX, HOST_TABS } from "@/components/host/host-nav";
 
 const LABELS = {
   host: "Host",
@@ -27,7 +37,7 @@ const LABELS = {
 const label = (seg) =>
   LABELS[seg] || (/^[a-f0-9]{24}$/i.test(seg) ? "Details" : (seg.charAt(0).toUpperCase() + seg.slice(1)).replace(/-/g, " "));
 
-function Crumbs() {
+export function Crumbs() {
   const pathname = usePathname();
   const segs = pathname.split("/").filter(Boolean);
   // /host/dashboard/... → Dashboard › …; /host/inbox → Inbox
@@ -58,28 +68,71 @@ function Crumbs() {
   );
 }
 
+function HostHeader() {
+  const pathname = usePathname();
+  const { unreadCount } = useUnreadCount();
+  const messagingOn = useMessagingEnabled();
+  // Messaging switched off by an admin: no Messages tab.
+  const tabs = HOST_TABS.filter((t) => messagingOn || t.href !== HOST_INBOX);
+  const active = activeHref(pathname, tabs);
+
+  return (
+    <header className="z-10 hidden h-16 w-full shrink-0 border-b bg-white font-poppins md:block">
+      {/* 1fr | tabs | 1fr: the tabs stay centred on the page, as in the guest header */}
+      <div className="mx-auto grid h-full max-w-[1400px] grid-cols-[1fr_minmax(0,max-content)_1fr] items-center gap-4 px-4 lg:px-6">
+        <Link
+          href="/host/dashboard"
+          aria-label="Majestic Escape hosting home"
+          className="flex min-h-[44px] items-center justify-self-start rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+        >
+          <Image className="hidden h-6 w-auto lg:block" width={200} height={40} src="/images/logo.svg" alt="" />
+          <Image className="h-6 w-auto lg:hidden" width={200} height={40} src="/logo.png" alt="" />
+        </Link>
+        <nav aria-label="Hosting" className="min-w-0">
+          <ul className="flex items-center gap-1">
+            {tabs.map((t) => {
+              const on = active === t.href;
+              const count = t.href === HOST_INBOX ? unreadCount : 0;
+              return (
+                <li key={t.href}>
+                  <Link
+                    href={t.href}
+                    aria-current={on ? "page" : undefined}
+                    aria-label={count > 0 ? `${t.name}, ${countLabel(count, 99)} unread` : undefined}
+                    className={cn(
+                      "relative inline-flex h-10 items-center whitespace-nowrap rounded-full px-4 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen",
+                      on ? "bg-gray-100 font-semibold text-absoluteDark" : "text-stone [@media(hover:hover)]:hover:bg-gray-50 [@media(hover:hover)]:hover:text-absoluteDark",
+                    )}
+                  >
+                    {t.name}
+                    <CountBadge count={count} className="-right-1 -top-1" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="flex items-center gap-2 justify-self-end">
+          <Link
+            href="/"
+            className="hidden h-[44px] items-center whitespace-nowrap rounded-full px-4 text-sm font-medium text-stone transition-colors duration-200 [@media(hover:hover)]:hover:bg-gray-100 [@media(hover:hover)]:hover:text-absoluteDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen lg:inline-flex"
+          >
+            Switch to travelling
+          </Link>
+          <UserDropdownMenu />
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export default function HostTopBar() {
   return (
     <>
       <header className="z-10 flex h-16 w-full shrink-0 items-center border-b bg-white px-4 md:hidden">
         <Crumbs />
       </header>
-      <header className="z-10 hidden h-16 w-full shrink-0 items-center justify-between gap-2 border-b bg-white pr-6 md:flex">
-        <div className="flex min-w-0 items-center gap-2 px-2">
-          <SidebarTrigger className="h-[44px] w-[44px] rounded-full [@media(hover:hover)]:hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primaryGreen" />
-          <span aria-hidden="true" className="h-4 w-px bg-gray-200" />
-          <Crumbs />
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/stays"
-            className="inline-flex h-[44px] items-center rounded-full px-4 text-sm font-medium text-stone transition-colors duration-200 [@media(hover:hover)]:hover:bg-gray-100 [@media(hover:hover)]:hover:text-absoluteDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
-          >
-            Switch to Traveling
-          </Link>
-          <UserDropdownMenu />
-        </div>
-      </header>
+      <HostHeader />
     </>
   );
 }
