@@ -132,6 +132,15 @@ body.razorpay-lock {
 body.razorpay-lock {
   touch-action: none;
 }
+/* Radix dialogs (and the photo lightbox) lock scrolling with
+   react-remove-scroll, which gives <body> a right margin as wide as the
+   scrollbar it expects to hide. Here the page scrolls on <html> (overflow-x
+   on html/body), so that scrollbar never goes away and the margin only
+   shifted the page sideways (7.5 px for centred content) behind every
+   dialog on desktops with classic scrollbars. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
 @layer base {
   :root {
     --background: 0 0% 100%;

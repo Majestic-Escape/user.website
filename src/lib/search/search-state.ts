@@ -9,10 +9,12 @@ export type Guests = { adults: number; children: number; infants: number };
 export type GuestKey = keyof Guests;
 export const NO_GUESTS: Guests = { adults: 0, children: 0, infants: 0 };
 
+// One definition for every guest picker (search, stay page, checkout), matching
+// what checkout's guest form accepts: adults 18+, children 3 to 17 (BookStay.jsx).
 export const GUEST_ROWS: { key: GuestKey; label: string; hint: string }[] = [
-  { key: "adults", label: "Adults", hint: "Ages 13 or above" },
-  { key: "children", label: "Children", hint: "Ages 2–12" },
-  { key: "infants", label: "Infants", hint: "Under 2" },
+  { key: "adults", label: "Adults", hint: "Age 18+" },
+  { key: "children", label: "Children", hint: "Ages 3–17" },
+  { key: "infants", label: "Infants", hint: "Under 3" },
 ];
 
 /**
