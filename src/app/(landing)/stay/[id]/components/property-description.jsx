@@ -52,6 +52,8 @@ export default function PropertyDescription({ description, property }) {
   );
   return (
     <>
+      {/* no description: no empty block (it drew a second divider) */}
+      {typeof description === "string" && description.trim() ? (
       <div className="border-b pb-6 mb-6">
         <p className="text-gray-800 mb-4">{description}</p>
 
@@ -73,6 +75,7 @@ export default function PropertyDescription({ description, property }) {
           </svg>
         </button>
       </div>
+      ) : null}
 
       {matchedAmenities.length > 0 && (
       <div className="border-b pb-6 mb-6">

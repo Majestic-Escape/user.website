@@ -392,7 +392,7 @@ export default function PropertyPageClient({ initialProperty, initialRelated = n
         {/* phones: a white card over the photos' bottom edge (Airbnb's sheet look).
             `relative` paints it over the (positioned) hero by DOM order; no z-index,
             so the booking card inside keeps its own stacking; desktop as before. */}
-        <div className="relative -mt-6 rounded-t-[24px] bg-white pt-6 md:static md:mt-0 md:rounded-none md:pt-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="relative -mt-[24px] rounded-t-[24px] bg-white pt-[24px] md:static md:mt-0 md:rounded-none md:pt-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {isPreview ? (
             <p
               role="status"
