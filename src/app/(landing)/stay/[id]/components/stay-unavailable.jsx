@@ -3,6 +3,7 @@
 import Link from "next/link";
 import MediaImage from "@/components/ui/media-image";
 import { MapPin } from "lucide-react";
+import { MobileNavbar } from "@/components/stays-mobile-navbar";
 
 // A stay that is not publicly listed (delisted, in review, a draft, or under
 // a moderation ban). The API sends a narrow view of it (docs on the API:
@@ -40,6 +41,8 @@ export default function StayUnavailable({ property, variant = "public" }) {
 
   return (
     <main data-stay-unbookable className="min-h-screen bg-white pt-[96px] pb-16 md:pt-52 desktop:pt-56 me-fade-in">
+      {/* stay pages drop the phone header for their photo strip; this view has no photos to lead with */}
+      <MobileNavbar />
       <div className="mx-auto max-w-2xl px-4 sm:px-6">
         <section
           aria-labelledby="stay-unavailable-heading"

@@ -10,6 +10,8 @@ interface ImageGalleryProps {
   isLoading: boolean;
   height?: number; // Optional prop to control the height
   title?: string;
+  /** the stay page opens its photo tour here; without it, the viewer opens directly */
+  onOpen?: (index: number) => void;
 }
 
 export default function ImageGallery({
@@ -17,9 +19,11 @@ export default function ImageGallery({
   isLoading,
   height = 360,
   title,
+  onOpen,
 }: ImageGalleryProps) {
   // Which photo the lightbox opens on; null = closed.
-  const [openAt, setOpenAt] = useState<number | null>(null);
+  const [openAt, setLightboxAt] = useState<number | null>(null);
+  const setOpenAt = (i: number) => (onOpen ? onOpen(i) : setLightboxAt(i));
   if (process.env.NEXT_PUBLIC_ENV === "dev") {
     console.log("Photos", images);
   }
@@ -103,7 +107,7 @@ export default function ImageGallery({
         images={images}
         open={openAt !== null}
         onOpenChange={(open) => {
-          if (!open) setOpenAt(null);
+          if (!open) setLightboxAt(null);
         }}
         initialIndex={openAt ?? 0}
         title={title}

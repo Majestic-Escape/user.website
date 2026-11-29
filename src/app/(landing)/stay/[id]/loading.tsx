@@ -9,7 +9,7 @@ export default function Loading() {
     <main
       role="status"
       aria-busy="true"
-      className="me-fade-in min-h-screen bg-white pt-[80px] md:pt-52 desktop:pt-56"
+      className="me-fade-in min-h-screen bg-white md:pt-52 desktop:pt-56"
     >
       <span className="sr-only">Loading property…</span>
       <div
@@ -18,9 +18,13 @@ export default function Loading() {
       >
         <div className="me-route-progress h-full w-full bg-primaryGreen" />
       </div>
-      <div aria-hidden="true" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <Skeleton className="mb-4 h-7 w-2/3 max-w-lg lg:mt-4 md:mb-6" />
-        <ImageGallery images={[]} isLoading />
+      {/* phones: the photo strip comes first (components/stay/stay-hero) */}
+      <div aria-hidden="true" className="aspect-[4/3] w-full animate-pulse bg-gray-200 motion-reduce:animate-none md:hidden" />
+      <div aria-hidden="true" className="relative -mt-6 mx-auto max-w-7xl rounded-t-[24px] bg-white px-4 pt-6 sm:px-6 md:mt-0 md:rounded-none md:pt-0 lg:px-8">
+        <Skeleton className="mx-auto mb-4 h-7 w-2/3 max-w-lg md:mx-0 lg:mt-4 md:mb-6" />
+        <div className="hidden md:block">
+          <ImageGallery images={[]} isLoading />
+        </div>
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-12">
           <div className="space-y-6 lg:col-span-2">
             <Skeleton className="h-6 w-1/2" />

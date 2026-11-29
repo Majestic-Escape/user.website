@@ -284,6 +284,23 @@ check("flattening never makes a message longer (maxLength still holds)", () => {
   assert.equal(M.hasLineBreak(M.flattenLineBreaks("a\u2028b\nc").text), false);
 });
 
+// lib/stay-facts.js: the stay page's overview lines (Airbnb's order and plurals)
+const F = load(join(root, "src/lib/stay-facts.js"));
+check("stay facts: each count with its own plural, dots between, empty ones skipped", () => {
+  assert.equal(F.stayFactsLine({ guests: 2, bedrooms: 1, beds: 2, bathrooms: 1 }), "2 guests · 1 bedroom · 2 beds · 1 bath");
+  assert.equal(F.stayFactsLine({ guests: 1, bedrooms: 3, beds: 1, bathrooms: 2.5 }), "1 guest · 3 bedrooms · 1 bed · 2.5 baths");
+  assert.equal(F.stayFactsLine({ guests: "4", bedrooms: null, beds: 0, bathrooms: undefined }), "4 guests");
+  assert.equal(F.stayFactsLine({ guests: "x", bedrooms: -1 }), "");
+  assert.equal(F.stayFactsLine(null), "");
+});
+check("stay place line: kind + where, sentence case", () => {
+  assert.equal(F.placeLine({ placeType: "entire", propertyType: "Villa", address: { city: "Anjuna", state: "Goa" } }), "Entire villa in Anjuna, Goa");
+  assert.equal(F.placeLine({ placeType: "room", propertyType: "tent", address: { city: "Dharamshala", state: "Himachal Pradesh" } }), "Room in tent in Dharamshala, Himachal Pradesh");
+  assert.equal(F.placeLine({ propertyType: "cottage", address: { state: "Kerala" } }), "Cottage in Kerala");
+  assert.equal(F.placeLine({ placeType: "entire" }), "Entire place");
+  assert.equal(F.placeLine({}), "");
+});
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exit(1);

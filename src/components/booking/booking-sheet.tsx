@@ -39,8 +39,9 @@ export type BookingSheetProps = {
   onCloseAutoFocus?: (e: Event) => void;
   /** where focus goes on close when the opener is gone (e.g. replaced by Reserve) */
   returnFocus?: () => HTMLElement | null;
-  /** "wide": room for two months side by side from 768 px */
-  size?: "default" | "wide";
+  /** "wide": room for two months side by side from 768 px; "page": full screen
+   *  from 768 px too (the photo tour reads as a page, like Airbnb's) */
+  size?: "default" | "wide" | "page";
   /** false: no history entry (Back leaves the page). For a sheet that hands
    *  over to Razorpay: closing it must never pop the payment window's entry. */
   history?: boolean;
@@ -111,7 +112,11 @@ export function BookingSheet({
               : "inset-x-0 bottom-0 max-h-[calc(var(--visible-vh)-16px)] rounded-t-[28px] shadow-[0_-8px_28px_rgba(0,0,0,0.18)] pb-[env(safe-area-inset-bottom)]",
             // from 768 px: a centred dialog
             "md:inset-0 md:m-auto md:h-fit md:max-h-[min(88vh,860px)] md:rounded-3xl md:pb-0 md:shadow-[0_8px_28px_rgba(0,0,0,0.28)]",
-            size === "wide" ? "md:w-[min(720px,calc(100vw-48px))]" : "md:w-[min(568px,calc(100vw-48px))]",
+            size === "page"
+              ? "md:m-0 md:h-[var(--visible-vh)] md:max-h-none md:w-full md:rounded-none md:shadow-none"
+              : size === "wide"
+                ? "md:w-[min(720px,calc(100vw-48px))]"
+                : "md:w-[min(568px,calc(100vw-48px))]",
             "motion-reduce:!animate-none",
             // (arbitrary duration/ease values are ambiguous with tailwindcss-animate and
             // get dropped: named durations here, the spring curve in `style`)
