@@ -167,6 +167,9 @@ check("exact home, sections light for their sub-pages, longest wins", () => {
   assert.equal(A.activeHref("/", guest), "/");
   assert.equal(A.activeHref("/stays", guest), null);
   assert.equal(A.activeHref("/messagesx", guest), null);
+  // Vercel's regenerated home page is rendered for "/index": it is still the home page
+  assert.equal(A.activeHref("/index", guest), "/");
+  assert.equal(A.activeHref("/index/x", guest), null);
 });
 
 console.log("chat copies on the device");
