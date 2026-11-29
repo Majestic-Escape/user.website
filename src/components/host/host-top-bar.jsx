@@ -23,7 +23,7 @@ import { HOST_INBOX, HOST_TABS } from "@/components/host/host-nav";
 const LABELS = {
   host: "Host",
   dashboard: "Dashboard",
-  inbox: "Inbox",
+  inbox: "Messages", // the tab's name (Airbnb: Messages)
   "bank-info": "Bank details",
   "add-listing": "Add listing",
   "edit-listing": "Edit listing",
