@@ -18,12 +18,29 @@ let current = -1; // depth of the entry on screen; -1 before this load's first p
 export function NavDepth() {
   const pathname = usePathname();
   useEffect(() => {
-    const state = window.history.state ?? {};
-    if (typeof state[KEY] === "number") {
+    const state = window.history.state;
+    if (typeof state?.[KEY] === "number") {
       current = state[KEY]; // back / forward / reload onto a known entry
       return;
     }
-    current += 1; // a new entry (0 on a fresh load)
+    if (current < 0) {
+      // A fresh document. It still has an in-app page behind it when it was
+      // reached from this site in the same tab: a full page load between our
+      // own pages (Next falls back to one when its data request fails, as seen
+      // on staging), not a shared link, a search result or a new tab.
+      let fromApp = false;
+      try {
+        fromApp = !!document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1;
+      } catch {
+        fromApp = false;
+      }
+      current = fromApp ? 1 : 0;
+    } else {
+      current += 1; // a new entry of a client-side navigation
+    }
+    // Only next to Next's own state: a state without it makes Next reload the
+    // page when Back lands on that entry.
+    if (!state || typeof state !== "object") return;
     try {
       window.history.replaceState({ ...state, [KEY]: current }, "");
     } catch {
