@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowUpDown, ChevronDown, MoreHorizontal } from "lucide-react";
 import MediaImage from "@/components/ui/media-image";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -469,7 +470,8 @@ export function HostListingsTable({ userEmail }) {
           return (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
+                {/* 44 px on phones, where this menu sits on the listing card (px: the root font is 15 px) */}
+                <Button variant="ghost" className="h-[44px] w-[44px] p-0 md:h-8 md:w-8">
                   <span className="sr-only">Open menu</span>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
@@ -691,7 +693,7 @@ export function HostListingsTable({ userEmail }) {
           </Select>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="ml-auto">
+              <Button variant="outline" className="ml-auto hidden md:inline-flex">
                 Columns <ChevronDown className="ml-2 h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -716,15 +718,69 @@ export function HostListingsTable({ userEmail }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="w-full overflow-x-auto">
+        <CheckInModal
+          isOpen={modalOpen}
+          onClose={() => setModalOpen(false)}
+          propertyId={selectedListing?._id}
+          listing={selectedListing}
+          setOpen={setModalOpen}
+        />
+        {/* phones: listing cards (Airbnb's Listings tab), tap to edit; the same
+            actions menu as the table row. The table stays from 768 px. */}
+        <ul className="space-y-3 md:hidden" aria-label="Your listings">
+          {loading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <li key={i} className="flex items-center gap-3 rounded-xl border border-gray-200 p-3" aria-hidden="true">
+                <Skeleton className="h-16 w-16 rounded-lg" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-3 w-1/2" />
+                </div>
+              </li>
+            ))
+          ) : table.getRowModel().rows?.length ? (
+            table.getRowModel().rows.map((row) => {
+              const l = row.original;
+              const actions = row.getVisibleCells().find((c) => c.column.id === "actions");
+              return (
+                <li key={row.id} className="relative rounded-xl border border-gray-200 bg-white shadow-sm">
+                  <Link
+                    href={`/host/dashboard/edit-listing/${l._id}`}
+                    className="flex items-center gap-3 rounded-xl p-3 pr-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+                  >
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                      {l.photos?.[0] ? (
+                        <MediaImage src={l.photos[0]} alt="" fill sizes="64px" className="object-cover" />
+                      ) : null}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 font-semibold leading-snug text-absoluteDark">
+                        {l.title || "Untitled listing"}
+                      </p>
+                      <p className="mt-0.5 truncate text-sm capitalize text-stone">
+                        {[l.propertyType, l.address?.city].filter(Boolean).join(" · ")}
+                      </p>
+                      {l.status ? (
+                        <div className="mt-1">
+                          <StatusPill status={l.status} />
+                        </div>
+                      ) : null}
+                    </div>
+                  </Link>
+                  <div className="absolute right-1.5 top-1/2 -translate-y-1/2">
+                    {actions ? flexRender(actions.column.columnDef.cell, actions.getContext()) : null}
+                  </div>
+                </li>
+              );
+            })
+          ) : (
+            <li className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-stone">
+              No listings match.
+            </li>
+          )}
+        </ul>
+        <div className="hidden w-full overflow-x-auto md:block">
           <div className="rounded-md border">
-            <CheckInModal
-              isOpen={modalOpen}
-              onClose={() => setModalOpen(false)}
-              propertyId={selectedListing?._id}
-              listing={selectedListing}
-              setOpen={setModalOpen}
-            />
             <Table className="w-full table-auto">
               <TableHeader>
                 {table.getHeaderGroups().map((headerGroup) => (

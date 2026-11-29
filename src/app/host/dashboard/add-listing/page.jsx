@@ -9,7 +9,7 @@ import confetti from "canvas-confetti";
 import { MembershipPopup } from "./membership-popup";
 
 import { steps } from "./steps/steps";
-import { StepIndicator } from "./components/step-indicator";
+import { StepIndicator, StepProgressLine } from "./components/step-indicator";
 import { toast } from "sonner";
 import { redirect, useRouter } from "next/navigation";
 import { propertyService } from "@/services/propertyService";
@@ -449,6 +449,7 @@ export default function HostOnboarding() {
         </div>
       </main>
       <footer data-chrome-bar="bottom" className="bg-white w-screen z-10 bottom-0 fixed right-0 left-0 border-t-4 border-t-gray-200 p-4">
+        <StepProgressLine currentStep={currentStep} totalSteps={steps?.length} />
         <div className="container max-w-7xl mx-auto px-4 flex justify-between items-center">
           <Button
             className="py-5 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"
