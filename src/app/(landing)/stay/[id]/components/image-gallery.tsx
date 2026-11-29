@@ -62,7 +62,7 @@ export default function ImageGallery({
                 alt="Main property image"
                 fill
                 priority
-                sizes="(max-width: 639px) 100vw, 50vw"
+                sizes="(max-width: 767px) 1px, 50vw"
                 className="object-cover cursor-pointer"
                 onClick={() => setOpenAt(0)}
               />
@@ -71,7 +71,7 @@ export default function ImageGallery({
                 src="/placeholder.svg"
                 alt="Main property image"
                 fill
-                sizes="(max-width: 639px) 100vw, 50vw"
+                sizes="(max-width: 767px) 1px, 50vw"
                 className="object-cover"
               />
             )}
@@ -87,7 +87,7 @@ export default function ImageGallery({
                 src={image || "/placeholder.svg"}
                 alt={`Property image ${index + 2}`}
                 fill
-                sizes="(max-width: 767px) 50vw, 25vw"
+                sizes="(max-width: 767px) 1px, 25vw"
                 className="object-cover cursor-pointer"
                 onClick={() => setOpenAt(index + 1)}
               />

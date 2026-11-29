@@ -20,6 +20,8 @@ export function ReservationCards({ bookings, actions }) {
         <li key={b?._id} className="relative rounded-xl border border-gray-200 bg-white shadow-sm">
           <Link
             href={`/host/dashboard/booking-details?booking=${b?._id}`}
+            // no prefetch: a list would render every booking's page on the server (cost) just in case
+            prefetch={false}
             className="block rounded-xl p-4 pr-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
           >
             <Badge variant={statusVariant(b?.status)} className="capitalize">

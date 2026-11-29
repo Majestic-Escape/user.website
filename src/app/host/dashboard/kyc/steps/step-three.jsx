@@ -182,7 +182,7 @@ export function GSTVerification({ updateFormData, formData, goNext }) {
           </Label>
           <Input
             id="gstName"
-            name="panNumber"
+            name="panNumber" autoCapitalize="characters"
             value={gstInfo.panNumber}
             onChange={handleChange}
             className="font-bricolage text-lg"
@@ -199,7 +199,7 @@ export function GSTVerification({ updateFormData, formData, goNext }) {
           </Label>
           <Input
             id="gstName"
-            name="rePanNumber"
+            name="rePanNumber" autoCapitalize="characters"
             value={gstInfo.rePanNumber}
             onChange={handleChange}
             className="font-bricolage text-lg"
@@ -218,7 +218,7 @@ export function GSTVerification({ updateFormData, formData, goNext }) {
           </Label>
           <Input
             id="gstNumber"
-            name="gstNumber"
+            name="gstNumber" autoCapitalize="characters"
             value={gstInfo.gstNumber}
             onChange={handleChange}
             className="font-bricolage text-lg"

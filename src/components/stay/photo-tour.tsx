@@ -62,7 +62,7 @@ export function PhotoTour({
       bodyClassName="px-2 pb-8 md:px-6"
       headerAction={
         onShare ? (
-          <button type="button" onClick={onShare} className={closeButtonCls} aria-label="Share">
+          <button type="button" onClick={onShare} className={cn(closeButtonCls, "h-[44px] w-[44px]")} aria-label="Share">
             <Share className="h-5 w-5" aria-hidden="true" />
           </button>
         ) : undefined

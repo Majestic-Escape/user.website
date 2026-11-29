@@ -746,6 +746,7 @@ export function HostListingsTable({ userEmail }) {
                 <li key={row.id} className="relative rounded-xl border border-gray-200 bg-white shadow-sm">
                   <Link
                     href={`/host/dashboard/edit-listing/${l._id}`}
+                    prefetch={false}
                     className="flex items-center gap-3 rounded-xl p-3 pr-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
                   >
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100">

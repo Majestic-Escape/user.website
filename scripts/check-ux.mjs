@@ -298,6 +298,7 @@ check("stay place line: kind + where, sentence case", () => {
   assert.equal(F.placeLine({ placeType: "room", propertyType: "tent", address: { city: "Dharamshala", state: "Himachal Pradesh" } }), "Room in tent in Dharamshala, Himachal Pradesh");
   assert.equal(F.placeLine({ propertyType: "cottage", address: { state: "Kerala" } }), "Cottage in Kerala");
   assert.equal(F.placeLine({ placeType: "entire" }), "Entire place");
+  assert.equal(F.placeLine({ placeType: "entire", propertyType: "tiny_house" }), "Entire tiny house");
   assert.equal(F.placeLine({}), "");
 });
 

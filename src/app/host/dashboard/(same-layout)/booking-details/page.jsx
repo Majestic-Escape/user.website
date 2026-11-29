@@ -83,7 +83,7 @@ export default function Page() {
         <p className="mt-1 text-sm text-gray-600">
           The link may be incomplete, or the booking is no longer available.
         </p>
-        <Button asChild className="mt-5">
+        <Button asChild className="mt-5 min-h-[44px]">
           <Link href="/host/dashboard/bookings">Back to bookings</Link>
         </Button>
       </div>

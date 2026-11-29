@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addMonths,
   format,
@@ -125,15 +125,20 @@ const FullCalendarPage = () => {
     return moment().tz("Asia/Kolkata").startOf("day");
   };
   const twoMonths = useMediaQuery("(min-width: 768px)");
+  // The listing on screen: an answer for one the host has switched away from is dropped.
+  const shownId = useRef(propertyId);
+  shownId.current = propertyId;
   async function fetchDates() {
     if (!propertyId) return;
+    const id = propertyId;
     try {
       // The host session is sent: a listing that is not public (in review,
       // delisted) has no public calendar — only its host / an admin read it.
       const response = await axios.get(
-        `${API_URL}/booking/blocked-dates/${propertyId}`,
+        `${API_URL}/booking/blocked-dates/${id}`,
         { headers: authHeaders() }
       );
+      if (shownId.current !== id) return;
 
       if (response.status != 200) {
         throw new Error(
@@ -151,6 +156,9 @@ const FullCalendarPage = () => {
     }
   }
   useEffect(() => {
+    // switching listings: never show the previous listing's booked / blocked days under the new name
+    setUnavailableDates([]);
+    setHostBlock([]);
     fetchDates();
   }, [propertyId]);
   // Calendar sync lives in <CalendarSyncPanel/> (SyncGuard). The page no
@@ -422,7 +430,7 @@ const FullCalendarPage = () => {
         listingsQuery.isError ? (
           <Card className="p-6 text-center">
             <p className="font-medium">We couldn&apos;t load your listings.</p>
-            <Button className="mt-4" variant="outline" onClick={() => listingsQuery.refetch()}>
+            <Button className="mt-4 min-h-[44px]" variant="outline" onClick={() => listingsQuery.refetch()}>
               Try again
             </Button>
           </Card>
@@ -430,7 +438,7 @@ const FullCalendarPage = () => {
           <Card className="p-6 text-center">
             <p className="font-medium">You don&apos;t have a listing yet.</p>
             <p className="mt-1 text-sm text-gray-600">Its calendar shows up here once you create one.</p>
-            <Button asChild className="mt-4">
+            <Button asChild className="mt-4 min-h-[44px]">
               <Link href="/host/dashboard/add-listing">Create a listing</Link>
             </Button>
           </Card>
@@ -443,7 +451,7 @@ const FullCalendarPage = () => {
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>{format(currentDate, "MMMM yyyy")}</CardTitle>
           <div>
-            <Button variant="outline" size="icon" aria-label="Previous month" onClick={handlePrevMonth}>
+            <Button variant="outline" size="icon" className="h-[44px] w-[44px]" aria-label="Previous month" onClick={handlePrevMonth}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button
@@ -451,7 +459,7 @@ const FullCalendarPage = () => {
               size="icon"
               aria-label="Next month"
               onClick={handleNextMonth}
-              className="ml-2"
+              className="ml-2 h-[44px] w-[44px]"
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

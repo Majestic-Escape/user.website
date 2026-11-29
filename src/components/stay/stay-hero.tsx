@@ -15,15 +15,18 @@ import { goBack } from "@/lib/nav/back";
 const round =
   "flex h-[44px] w-[44px] items-center justify-center rounded-full transition-transform active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2";
 
-function Buttons({ floating, onShare }: { floating: boolean; onShare: () => void }) {
+// `hidden`: the set that is out of view (floating ones scrolled away, or the bar before it shows)
+// leaves the tab order and the accessibility tree, so Back / Share are never there twice
+function Buttons({ floating, hidden, onShare }: { floating: boolean; hidden: boolean; onShare: () => void }) {
   const router = useRouter();
   const cls = cn(round, floating ? "bg-white/95 shadow-[0_2px_8px_rgba(0,0,0,0.18)]" : "[@media(hover:hover)]:hover:bg-gray-100");
+  const off = hidden ? { tabIndex: -1, "aria-hidden": true } : {};
   return (
     <>
-      <button type="button" className={cls} aria-label="Back" onClick={() => goBack(router)}>
+      <button type="button" className={cls} aria-label="Back" onClick={() => goBack(router)} {...off}>
         <ChevronLeft className="h-5 w-5" aria-hidden="true" />
       </button>
-      <button type="button" className={cls} aria-label="Share" onClick={onShare}>
+      <button type="button" className={cls} aria-label="Share" onClick={onShare} {...off}>
         <Share className="h-[18px] w-[18px]" aria-hidden="true" />
       </button>
     </>
@@ -45,7 +48,13 @@ export function StayHero({
   const [index, setIndex] = React.useState(0);
   React.useEffect(() => {
     if (!embla) return;
-    const onSelect = () => setIndex(embla.selectedScrollSnap());
+    const onSelect = () => {
+      const i = embla.selectedScrollSnap();
+      setIndex(i);
+      // keyboard: focus follows the photo (Enter then opens the tour on the one shown)
+      const slides = embla.slideNodes();
+      if (slides.some((s) => s === document.activeElement)) (slides[i] as HTMLElement | undefined)?.focus({ preventScroll: true });
+    };
     onSelect();
     embla.on("select", onSelect);
     embla.on("reInit", onSelect);
@@ -71,7 +80,8 @@ export function StayHero({
   };
   return (
     <div className="md:hidden" data-stay-hero>
-      <div ref={hero} className="relative aspect-[4/3] w-full bg-gray-100">
+      {/* 4:3, at most 60% of the screen (phones held sideways) */}
+      <div ref={hero} className="relative aspect-[4/3] max-h-[60svh] w-full bg-gray-100">
         {loading ? (
           <div className="absolute inset-0 animate-pulse bg-gray-200 motion-reduce:animate-none" aria-hidden="true" />
         ) : n ? (
@@ -96,7 +106,9 @@ export function StayHero({
                 >
                   {/* the photo on screen and its neighbours only */}
                   {Math.abs(i - index) <= 1 ? (
-                    <MediaImage src={src} alt="" fill priority={i === 0} sizes="100vw" className="object-cover" />
+                    // 1px from 768 px: this strip is hidden there, so desktops fetch only the smallest variant;
+                    // neighbours load at once so a swipe never shows a grey slide
+                    <MediaImage src={src} alt="" fill priority={i === 0} loading={i === 0 ? undefined : "eager"} sizes="(min-width: 768px) 1px, 100vw" className="object-cover" />
                   ) : null}
                 </button>
               ))}
@@ -114,7 +126,7 @@ export function StayHero({
           </span>
         ) : null}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between px-4 pt-[max(12px,env(safe-area-inset-top))] [&>*]:pointer-events-auto">
-          <Buttons floating onShare={onShare} />
+          <Buttons floating hidden={past} onShare={onShare} />
         </div>
       </div>
       <div
@@ -123,7 +135,7 @@ export function StayHero({
           past ? "visible opacity-100" : "invisible opacity-0",
         )}
       >
-        <Buttons floating={false} onShare={onShare} />
+        <Buttons floating={false} hidden={!past} onShare={onShare} />
       </div>
     </div>
   );

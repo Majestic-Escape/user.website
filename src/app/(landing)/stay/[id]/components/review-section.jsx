@@ -436,7 +436,8 @@ export default function ReviewSection({ reviews, isLoading, error, property }) {
           </li>
         ))}
       </ul>
-      {total > shown.length ? (
+      {/* also when a shown review is long enough to be cut at 4 lines: the sheet shows it whole */}
+      {total > shown.length || shown.some((r) => String(r?.content ?? "").length > 200) ? (
         <button
           type="button"
           onClick={() => setAllOpen(true)}
@@ -501,6 +502,8 @@ function ReviewsSheet({ open, onOpenChange, propertyId, first, total, avg }) {
       const loaded = pages.reduce((n, p) => n + p.length, 0);
       return last.length === PAGE && loaded < total ? loaded : undefined;
     },
+    // the page already holds the first 20: start from them (no second request for them)
+    initialData: first.length ? { pages: [first.slice(0, PAGE)], pageParams: [0] } : undefined,
     enabled: open && !!propertyId,
     staleTime: 5 * 60 * 1000,
   });
@@ -537,7 +540,12 @@ function ReviewsSheet({ open, onOpenChange, propertyId, first, total, avg }) {
       {q.isError ? (
         <p className="py-4 text-sm text-red-600">
           Couldn&apos;t load more reviews.{" "}
-          <button type="button" className="font-semibold underline" onClick={() => q.refetch()}>
+          <button
+            type="button"
+            className="font-semibold underline"
+            // retry the page that failed, not every page already shown
+            onClick={() => (q.isFetchNextPageError ? q.fetchNextPage() : q.refetch())}
+          >
             Try again
           </button>
         </p>

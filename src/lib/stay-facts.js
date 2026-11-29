@@ -22,7 +22,8 @@ export function stayFactsLine(p) {
 
 // placeType is "entire" or "room" (the listing wizard's two choices).
 export function placeLine(p) {
-  const type = typeof p?.propertyType === "string" ? p.propertyType.trim().toLowerCase() : "";
+  // wizard ids ("tiny_house") read as words
+  const type = typeof p?.propertyType === "string" ? p.propertyType.trim().toLowerCase().replace(/[_-]+/g, " ") : "";
   const kind =
     p?.placeType === "room"
       ? `room in ${type || "a home"}`

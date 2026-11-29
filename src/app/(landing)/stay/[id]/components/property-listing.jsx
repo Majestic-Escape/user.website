@@ -77,6 +77,7 @@ export default function PropertyListing({
   const reviewCount = parseFiniteNumber(propertyDetails?.reviewCount) ?? 0;
   const rating = parseFiniteNumber(propertyDetails?.averageRating);
   const hostName = counterpartName(propertyDetails?.host, "your host");
+  const hostInitial = (counterpartName(propertyDetails?.host, "")[0] || "H").toUpperCase();
   const hostPhoto = propertyDetails?.host?.profilePicture;
   return (
     <div className="max-w-7xl  mx-auto relative">
@@ -92,6 +93,12 @@ export default function PropertyListing({
               {reviewCount > 0 && rating !== null ? (
                 <a
                   href="#reviews"
+                  // scroll without a #fragment history entry: that entry has no state, so
+                  // Back lost its in-app depth (lib/nav/back) and Next ignores its popstate
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
                   className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold underline underline-offset-2 md:min-h-0"
                 >
                   <Star className="h-4 w-4 fill-current" aria-hidden="true" />
@@ -103,7 +110,7 @@ export default function PropertyListing({
               <Avatar className="h-10 w-10 md:h-12 md:w-12">
                 {hostPhoto ? <AvatarImage src={hostPhoto} alt="" className="object-cover" /> : null}
                 <AvatarFallback className="bg-primaryGreen font-semibold text-white">
-                  {(hostName[0] || "H").toUpperCase()}
+                  {hostInitial}
                 </AvatarFallback>
               </Avatar>
               <div>
