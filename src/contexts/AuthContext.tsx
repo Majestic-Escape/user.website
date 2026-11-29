@@ -96,6 +96,10 @@ type AuthContextType = {
   setStayBookable: React.Dispatch<React.SetStateAction<boolean>>;
   openPriceModal: boolean;
   setOpenPriceModal: React.Dispatch<React.SetStateAction<boolean>>;
+  // phone stay page: the full-screen date picker (opened from the bottom bar
+  // or the price sheet; see stay/[id]/components/booking-widget.tsx)
+  openStayDates: boolean;
+  setOpenStayDates: React.Dispatch<React.SetStateAction<boolean>>;
   resetClicked: boolean;
   setResetClicked: React.Dispatch<React.SetStateAction<boolean>>;
   showAllProperties: boolean;
@@ -147,6 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [petAllowed, setPetAllowed] = useState("");
   const [checkinType, setCheckinType] = useState("");
   const [openPriceModal, setOpenPriceModal] = useState(false);
+  const [openStayDates, setOpenStayDates] = useState(false);
   const [activeTab, setActiveTab] = useState("filters");
   const { checkToken } = useCheckToken();
   const queryClient = useQueryClient();
@@ -413,6 +418,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setActiveTab,
     openPriceModal,
     setOpenPriceModal,
+    openStayDates,
+    setOpenStayDates,
     resetClicked,
     setResetClicked,
 

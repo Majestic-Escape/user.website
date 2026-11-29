@@ -4,8 +4,13 @@
 // next later day check-out; tapping again after a full range starts a new
 // one. Past days are disabled, today is not (a same-day booking). Round day
 // buttons with a continuous band across the nights in between.
+//
+// Search uses it as is. The booking surfaces (stay page, checkout) pass their
+// own `disabled` test (booked nights, see lib/booking/stay-dates.ts) and on
+// phones use the "list" layout: months stacked vertically with no arrows, the
+// weekday row drawn once by the sheet above the scroller.
 import * as React from "react";
-import { addMonths, startOfToday } from "date-fns";
+import { addMonths, startOfMonth, startOfToday } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { isPastDay, nextRange, type RangeFocus, type StayRange } from "@/lib/search/search-state";
@@ -17,13 +22,29 @@ type Props = {
   range: StayRange;
   onChange: (range: StayRange) => void;
   focus?: RangeFocus;
-  months?: 1 | 2;
+  months?: number;
   className?: string;
+  /** day test; default: days before today */
+  disabled?: (date: Date) => boolean;
+  /** "pages": side by side with arrows (default); "list": stacked, no arrows */
+  layout?: "pages" | "list";
+  /** last month that can be shown; null = no limit. Default: 18 months ahead */
+  toMonth?: Date | null;
 };
 
-export default function StayCalendar({ range, onChange, focus = "from", months = 2, className }: Props) {
+export default function StayCalendar({
+  range,
+  onChange,
+  focus = "from",
+  months = 2,
+  className,
+  disabled = isPastDay,
+  layout = "pages",
+  toMonth,
+}: Props) {
   const today = React.useMemo(() => startOfToday(), []);
   const band = !!(range.from && range.to);
+  const list = layout === "list";
   return (
     <Calendar
       mode="range"
@@ -34,15 +55,15 @@ export default function StayCalendar({ range, onChange, focus = "from", months =
       }}
       numberOfMonths={months}
       showOutsideDays={false}
-      defaultMonth={range.from ?? today}
+      {...(list ? { month: startOfMonth(today), disableNavigation: true } : { defaultMonth: range.from ?? today })}
       fromMonth={today}
-      toMonth={addMonths(today, 18)}
-      disabled={isPastDay}
+      toMonth={toMonth === null ? undefined : (toMonth ?? addMonths(today, 18))}
+      disabled={disabled}
       className={cn("p-0", className)}
       classNames={{
-        months: "flex flex-col gap-6 sm:flex-row sm:gap-8",
+        months: list ? "flex flex-col gap-8" : "flex flex-col gap-6 sm:flex-row sm:gap-8",
         month: "w-full space-y-3",
-        caption: "relative flex h-10 items-center justify-center",
+        caption: list ? "flex h-8 items-center justify-start" : "relative flex h-10 items-center justify-center",
         caption_label: "text-base font-semibold text-absoluteDark",
         nav: "flex items-center",
         nav_button:
@@ -50,6 +71,8 @@ export default function StayCalendar({ range, onChange, focus = "from", months =
         nav_button_previous: "absolute left-0",
         nav_button_next: "absolute right-0",
         table: "w-full border-collapse",
+        // list: the sheet draws the weekday row once, above the scroller
+        head: list ? "sr-only" : undefined,
         head_row: "flex",
         head_cell: "h-8 flex-1 text-center text-xs font-medium leading-8 text-stone",
         row: "mt-0.5 flex w-full",
@@ -58,7 +81,12 @@ export default function StayCalendar({ range, onChange, focus = "from", months =
           band &&
             "[&:has(>.day-range-middle)]:bg-gray-100 [&:has(>.day-range-start)]:bg-[linear-gradient(90deg,transparent_50%,#f3f4f6_50%)] [&:has(>.day-range-end)]:bg-[linear-gradient(270deg,transparent_50%,#f3f4f6_50%)]",
         ),
-        day: "h-10 w-10 rounded-full text-sm font-medium text-absoluteDark transition-shadow duration-150 hover:ring-1 hover:ring-inset hover:ring-absoluteDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen",
+        day: cn(
+          "rounded-full text-sm font-medium text-absoluteDark transition-shadow duration-150 hover:ring-1 hover:ring-inset hover:ring-absoluteDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen",
+          // list: as wide as the column allows, up to 44 px (7 × 44 + padding
+          // would overflow phones narrower than ~353 px)
+          list ? "aspect-square w-full max-w-[44px]" : "h-10 w-10",
+        ),
         day_selected: "bg-absoluteDark text-white hover:bg-absoluteDark hover:text-white focus-visible:ring-offset-2",
         day_range_start: "day-range-start",
         day_range_end: "day-range-end",

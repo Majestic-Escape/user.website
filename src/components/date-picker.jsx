@@ -2,66 +2,53 @@
 
 import * as React from "react"
 import { X } from "lucide-react"
-import { Calendar } from "@/components/ui/calendar"
-import { Button } from "@/components/ui/button"
+import StayCalendar from "@/components/search/stay-calendar"
+import { closeButtonCls, darkButtonCls } from "@/components/booking/styles"
+import { cn } from "@/lib/utils"
 
-
+// "When's your trip?" for the contact-host form. Same calendar as search and the
+// stay page (round days, range band, past days off); Next hands back { from, to }.
 /**
  * @param {object} props
- * @param {(dates: any) => void} props.onSelect
+ * @param {(dates: any) => void} props.onSelect called with { from, to }
  * @param {() => void} [props.onClose]
  * @param {{ from?: Date, to?: Date } | undefined} [props.initialDates]
  * @param {number} [props.numberOfMonths]
  */
 export function DatePicker({ onSelect, onClose, initialDates = undefined, numberOfMonths = 1 }) {
-  const [selectedDates, setSelectedDates] = React.useState(initialDates)
+  const [range, setRange] = React.useState({ from: initialDates?.from, to: initialDates?.to })
 
-  const hasFullRange = Boolean(selectedDates?.from && selectedDates?.to)
-  const hasOnlyStart = Boolean(selectedDates?.from && !selectedDates?.to)
+  const hasFullRange = Boolean(range.from && range.to)
+  const hasOnlyStart = Boolean(range.from && !range.to)
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <h2 className="text-2xl font-semibold">When's your trip?</h2>
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-xl font-semibold text-absoluteDark">When&apos;s your trip?</h2>
         {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 -mr-1 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900"
-            aria-label="Close date picker"
-          >
-            <X className="w-5 h-5" />
+          <button type="button" onClick={onClose} className={cn(closeButtonCls, "-mr-2")} aria-label="Close date picker">
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      <Calendar
-        mode="range"
-        numberOfMonths={numberOfMonths}
-        selected={selectedDates}
-        onSelect={setSelectedDates}
-        className="rounded-md border"
-      />
+      <StayCalendar range={range} onChange={setRange} months={numberOfMonths} />
 
-      <div className="flex items-center justify-between gap-3 pt-4 w-full">
-        <p className="text-xs text-gray-500 flex-1 min-w-0 truncate">
-          {hasOnlyStart
-            ? "Now pick check-out date"
-            : hasFullRange
-              ? "Looks good — tap Next"
-              : "Pick check-in & check-out"}
+      <div className="flex w-full items-center justify-between gap-3 border-t border-gray-200 pt-4">
+        <p className="min-w-0 flex-1 truncate text-sm text-stone" aria-live="polite">
+          {hasOnlyStart ? "Now pick check-out date" : hasFullRange ? "Looks good, tap Next" : "Pick check-in & check-out"}
         </p>
-        <Button
+        <button
+          type="button"
           onClick={() => {
-            if (hasFullRange) onSelect(selectedDates)
+            if (hasFullRange) onSelect({ from: range.from, to: range.to })
           }}
           disabled={!hasFullRange}
-          className="flex-shrink-0 bg-black text-white hover:bg-black/90 disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+          className={cn(darkButtonCls, "h-10 shrink-0 px-5 text-sm")}
         >
           Next
-        </Button>
+        </button>
       </div>
     </div>
   )
 }
-

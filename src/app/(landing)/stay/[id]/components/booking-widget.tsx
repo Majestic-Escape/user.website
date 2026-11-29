@@ -1,56 +1,70 @@
 "use client";
+// The stay page's booking card (from 768 px) and, on phones, the sheets the
+// bottom price bar opens (components/ui/price-navigation.tsx): "Price
+// details" and the full-screen date picker. Airbnb-style: a priced header,
+// one rounded field group (check-in | check-out over guests), a pill
+// Reserve, "You won't be charged yet", the nights and the total before taxes.
+//
+// Dates count once the guest picks them. Without dates the action is "Check
+// availability", which opens the calendar. A booked night is never inside a
+// stay but can be its check-out day (lib/booking/stay-dates.ts).
 import "../../../../booking.css";
-import { useState, useEffect, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type RefObject } from "react";
-import { eachDayOfInterval, format } from "date-fns";
-import { Calendar } from "@/components/ui/calendar";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { ChevronDown, ChevronUp, Flag } from "lucide-react";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import type { DateRange } from "react-day-picker";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type RefObject } from "react";
+import { format } from "date-fns";
 import Link from "next/link";
-import { addDays } from "date-fns";
+import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import StayCalendar from "@/components/search/stay-calendar";
+import dynamic from "next/dynamic";
+import GuestSteppers from "@/components/booking/guest-steppers";
+import { darkButtonCls, reservePillCls, textButtonCls } from "@/components/booking/styles";
+import { bookingGuestSummary, type BookingGuestKey, type BookingGuests } from "@/lib/booking/guests";
 import { useAuth } from "@/contexts/AuthContext";
-const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { checkoutPathFor } from "@/lib/auth-return";
+import { recordBookingInterest } from "@/lib/booking/booking-interest";
+import {
+  acceptablePick,
+  bookedSet,
+  formatStayDay,
+  formatStayRange,
+  hasBookedNight,
+  isFullRange,
+  nightsOf,
+  nightsText,
+  stayDayDisabled,
+  type RangeFocus,
+  type StayRange,
+} from "@/lib/booking/stay-dates";
+import { formatINR } from "@/lib/format";
+import { leaveLayersThen } from "@/lib/ui/layers";
+import { cn } from "@/lib/utils";
+
+// The phone sheets (Radix Dialog + the stacked calendar) load right after the
+// page renders instead of with it: nothing needs them before a tap.
+const PriceDetailsSheet = dynamic(() => import("@/components/booking/price-details-sheet"), { ssr: false });
+const StayDatesSheet = dynamic(() => import("@/components/booking/stay-dates-sheet"), { ssr: false });
+
 interface BookingWidgetProps {
   propertyId: string;
-  manual: string;
   propertyImages: Array<string>;
   pricePerNight: number;
-  date: DateRange | undefined;
-  guests: {
-    adults: number;
-    children: number;
-    infants: number;
-    pets: number;
-  };
+  /** the guest's dates; {} until they pick both */
+  date: StayRange;
+  guests: BookingGuests;
   unavailableDates: Array<string>;
   checkinTime: string;
   checkoutTime: string;
-  showCalendar: boolean;
-  setDate: React.Dispatch<React.SetStateAction<{ from: Date; to: Date }>>;
-  showGuestsDropdown: boolean;
-  onDateSelect: (range: DateRange | undefined) => void;
-  onGuestChange: (
-    type: "adults" | "children" | "infants" | "pets",
-    value: number,
-  ) => void;
-  toggleCalendar: () => void;
-  toggleGuestsDropdown: () => void;
-  activation: boolean;
+  onDateSelect: (range: StayRange | undefined) => void;
+  onGuestChange: (type: BookingGuestKey, value: number) => void;
   allowedGuests: number;
+  /** booked nights still loading */
   loading: boolean;
 }
-import { X } from "lucide-react";
-import { createPortal, flushSync } from "react-dom";
-import { usePathname, useRouter } from "next/navigation";
-import { goToLogin, checkoutPathFor } from "@/lib/auth-return";
+
+
 // The card calendar overlaps the 63 px date row by this much (as it always has).
 const CARD_SIDE_OFFSET = -70;
 const EDGE = 8;
@@ -186,6 +200,14 @@ function CardCalendarContent({
       alignOffset={place?.alignOffset ?? 0}
       avoidCollisions={false}
       style={place ? { maxHeight: place.cap } : { opacity: 0 }}
+      // Focus the calendar itself (Tab goes on into it), not today's date:
+      // react-day-picker re-focuses that day without preventScroll, which
+      // scrolled the page when the day sat low in a capped calendar, and a
+      // scroll closes this calendar (seen opening it from "Check availability").
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        contentRef.current?.focus({ preventScroll: true });
+      }}
       // Closed by scrolling: do not pull focus (and the page) back to the date row.
       onCloseAutoFocus={(e) => {
         if (scrolledAway.current) e.preventDefault();
@@ -194,1392 +216,345 @@ function CardCalendarContent({
   );
 }
 
+// A field of the card's group (CHECK-IN / CHECK-OUT / GUESTS): the active one
+// gets a dark ring, like Airbnb's.
+const fieldCls = (extra: string, active: boolean) =>
+  cn(
+    // narrow tablet cards (768–1023 px): a little less padding so CHECK-OUT stays on one line
+    "relative block min-h-[56px] w-full px-3 pb-2 pt-2.5 text-left outline-none transition-[background-color,box-shadow] duration-150 [@media(max-width:1023px)]:px-2.5",
+    "[@media(hover:hover)]:hover:bg-gray-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen",
+    active && "z-10 bg-white ring-2 ring-inset ring-absoluteDark",
+    extra,
+  );
+const LABEL = "block whitespace-nowrap text-[10px] font-bold uppercase leading-3 tracking-[0.04em] text-absoluteDark";
+
 export default function BookingWidget({
   propertyId,
-  manual,
   propertyImages,
   pricePerNight,
   date,
   guests,
-  showCalendar,
-  showGuestsDropdown,
   checkinTime,
   checkoutTime,
   onDateSelect,
   onGuestChange,
-  toggleCalendar,
-  toggleGuestsDropdown,
   unavailableDates,
-  activation,
   allowedGuests,
   loading,
-  setDate,
 }: BookingWidgetProps) {
-  const { openPriceModal, setOpenPriceModal, setBookingQuery } = useAuth();
-  // Incomplete listings can arrive without a basePrice. Never show ₹0 or
-  // NaN for those: render "Price on request" and keep Reserve disabled.
-  const hasPrice = Number.isFinite(pricePerNight);
-  const safePrice = hasPrice ? pricePerNight : 0;
-  const [totalPrice, setTotalPrice] = useState<number>(safePrice);
-  const [nightsCount, setNightsCount] = useState<number>(1);
-  const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
-  const [isAuth, setIsAuth] = useState<boolean>(false);
-  const [isValid, setIsValid] = useState<boolean>(false);
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const guestsRef = useRef<HTMLDivElement | null>(null);
-  const [matches, setMatches] = useState(false);
-  const scrollPosRef = useRef(0);
-  const modalRef = useRef<HTMLDivElement | null>(null);
-  const dateRowRef = useRef<HTMLDivElement | null>(null);
+  const { openPriceModal, setOpenPriceModal, openStayDates, setOpenStayDates, setBookingQuery } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
-  useEffect(() => {
-    const handleModalChange = () => {
-      if (openPriceModal) {
-        setCurrentIndex(0);
+  // Incomplete listings can arrive without a basePrice. Never show ₹0 or
+  // NaN for those: "Price on request", and no Reserve.
+  const hasPrice = Number.isFinite(pricePerNight);
+  const nightly = hasPrice ? pricePerNight : null;
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [focus, setFocus] = useState<RangeFocus>("from");
+  const [guestsOpen, setGuestsOpen] = useState(false);
+  const guestsRef = useRef<HTMLDivElement | null>(null);
+  const guestsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const dateRowRef = useRef<HTMLDivElement | null>(null);
 
-        // Save scroll position
-        scrollPosRef.current = window.scrollY;
-        const overlay = document.createElement("div");
-        overlay.id = "modal-overlay";
-        overlay.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background-color: rgba(0, 0, 0, 0.5);
-      z-index: 9998;
-      pointer-events: auto;
-      cursor: default;
-    `;
-        document.body.appendChild(overlay);
-        // Freeze background
-        document.body.style.position = "fixed";
-        document.body.style.top = `-${scrollPosRef.current}px`;
-        document.body.style.width = "100%";
-        document.body.style.overflow = "hidden";
-      } else {
-        // Get the saved scroll position
-        const overlay = document.getElementById("modal-overlay");
-        if (overlay) {
-          overlay.remove();
-        }
-        const savedScrollPos = scrollPosRef.current;
-
-        // Unlock body
-        document.body.style.position = "";
-        document.body.style.top = "";
-        document.body.style.width = "";
-        document.body.style.overflow = "";
-
-        // Force reflow before restoring scroll
-        document.body.offsetHeight; // Trigger reflow
-
-        // Restore scroll position
-        window.scrollTo({
-          top: savedScrollPos,
-          behavior: "instant", // Use 'instant' to avoid smooth scrolling
-        });
-      }
-    };
-
-    // Execute with a tiny delay to ensure proper timing
-    setTimeout(handleModalChange, 0);
-
-    return () => {
-      // Cleanup on unmount
-      if (openPriceModal) {
-        const overlay = document.getElementById("modal-overlay");
-        if (overlay) {
-          overlay.remove();
-        }
-        document.body.style.position = "";
-        document.body.style.top = "";
-        document.body.style.width = "";
-        document.body.style.overflow = "";
-
-        window.scrollTo({
-          top: scrollPosRef.current,
-          behavior: "instant",
-        });
-      }
-    };
-  }, [openPriceModal]);
-  useEffect(() => {
-    if (date?.from && date?.to) {
-      const nights = Math.ceil(
-        (date.to.getTime() - date.from.getTime()) / (1000 * 60 * 60 * 24),
-      );
-      setNightsCount(nights);
-      setTotalPrice(safePrice * nights);
-    }
-  }, [date, safePrice]);
-  useEffect(() => {
-    if (!openPriceModal) return;
-
-    function handleOutsideClick(e: MouseEvent) {
-      if (modalRef.current && !modalRef.current.contains(e.target as Node)) {
-        setOpenPriceModal(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleOutsideClick);
-
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-    };
-  }, [openPriceModal, setOpenPriceModal]);
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        showGuestsDropdown &&
-        guestsRef.current &&
-        !guestsRef.current.contains(event.target as Node)
-      ) {
-        toggleGuestsDropdown(); // close dropdown
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [showGuestsDropdown, toggleGuestsDropdown]);
-
-  const auth = async () => {
-    const getLocalData = await localStorage.getItem("token");
-    const data = getLocalData ? JSON.parse(getLocalData) : null;
-    if (data) {
-      setIsAuth(true);
-    }
-  };
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("nonssssssss", isAuth, isValid);
-  }
-  useEffect(() => {
-    auth();
-  }, []);
-
-  function useMediaQuery(query: string) {
-    useEffect(() => {
-      const media = window.matchMedia(query);
-      setMatches(media.matches);
-
-      const listener = () => setMatches(media.matches);
-      media.addEventListener("change", listener);
-
-      return () => media.removeEventListener("change", listener);
-    }, [query]);
-
-    return matches;
-  }
-  const isMobile = useMediaQuery("(max-width: 640px)");
-  function findNextAvailableRange(startFrom: Date, unavailableDates: string[]) {
-    const unavailableSet = new Set(unavailableDates);
-
-    let from = startFrom;
-    let to = addDays(from, 1);
-
-    // while (
-    //   unavailableSet.has(format(from, "yyyy-MM-dd")) ||
-    //   unavailableSet.has(format(to, "yyyy-MM-dd"))
-    // ) {
-    //   from = addDays(from, 1);
-    //   to = addDays(to, 1);
-    // }
-
-    // Bounded: if a listing is blocked for every day of the next year this
-    // used to spin forever and hang the tab; give up and return today.
-    for (let attempts = 0; attempts < 366; attempts++) {
-      const fromStr = format(from, "yyyy-MM-dd");
-      const toStr = format(to, "yyyy-MM-dd");
-
-      if (!unavailableSet.has(fromStr) && !unavailableSet.has(toStr)) {
-        // Both dates are available, we found our range
-        break;
-      }
-
-      // Move both dates forward by 1 day
-      from = addDays(from, 1);
-      to = addDays(to, 1);
-    }
-    console.log("NEW", from, to);
-    return { from, to };
-  }
-  useEffect(() => {
-    const today = new Date();
-
-    const { from, to } = findNextAvailableRange(today, unavailableDates);
-
-    setDate({ from: new Date(from), to: new Date(to) });
-  }, [unavailableDates]);
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("logite", propertyImages?.[0]);
-  }
-  const priceLabel = hasPrice
-    ? `₹${pricePerNight.toLocaleString("en-IN")}`
-    : "Price on request";
-  const totalLabel = hasPrice ? `₹${totalPrice.toLocaleString("en-IN")}` : "—";
-
-  const calculatePriceWithTax = (basePrice: number) => {
-    const serviceFee = Math.round((basePrice * 14) / 100);
-    const priceWithServiceFee = basePrice + serviceFee;
-
-    let gstRate = 0;
-    if (priceWithServiceFee >= 7500) {
-      gstRate = 18;
-    } else if (priceWithServiceFee >= 1000) {
-      gstRate = 12;
-    }
-
-    const gstAmount = Math.round((priceWithServiceFee * gstRate) / 100);
-    const totalPrice = priceWithServiceFee + gstAmount;
-
-    // Format number in Indian style
-    return totalPrice.toLocaleString("en-IN");
-  };
-
-  const calculatePriceWithoutTax = (basePrice: number) => {
-    const serviceFee = calculateServicFee(basePrice);
-    const priceWithServiceFee = Number(basePrice) + serviceFee;
-
-    // Format number in Indian style
-    return priceWithServiceFee.toLocaleString("en-IN");
-  };
-
-  const calculateServicFee = (basePrice: number) => {
-    const serviceFee = Math.round((basePrice * 12) / 100);
-    return serviceFee;
-  };
-
-  const formatDate = (date: Date | undefined) => {
-    return date ? format(date, "dd/MM/yyyy") : "";
-  };
-  const formatRevDate = (date: Date | undefined) => {
-    return date ? format(date, "yyyy-MM-dd") : "";
-  };
-
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("not what", formatRevDate(new Date()));
-  }
-  const getTotalGuests = () => {
-    return guests.adults + guests.children;
-  };
-  useEffect(() => {
-    if (!openPriceModal) {
-      setCalendarOpen(false);
-    }
-  }, [openPriceModal]);
-  const getGuestsText = () => {
-    const totalGuests = getTotalGuests();
-    return `${totalGuests} guest${totalGuests !== 1 ? "s" : ""}`;
-  };
-  const createReserveRecord = async (): Promise<void> => {
-    try {
-      const getLocalData = await localStorage.getItem("token");
-
-      const data = getLocalData ? JSON.parse(getLocalData) : null;
-      const getUserId = await localStorage.getItem("userId");
-      const userId = getUserId ? JSON.parse(getUserId) : null;
-      if (process.env.NEXT_PUBLIC_ENV === "dev") {
-        console.log("this is user log", userId);
-      }
-      if (!data) {
-        // toast.error("You need to signup or login to reserve.");
-        // Sign in, then land on this checkout (dates and guests included);
-        // without dates, back on the listing.
-        goToLogin(
-          router,
-          checkoutPathFor(propertyId, {
-            checkin: date?.from ? format(date.from, "yyyy-MM-dd") : undefined,
-            checkout: date?.to ? format(date.to, "yyyy-MM-dd") : undefined,
-            guests: getTotalGuests(),
-            nights: nightsCount,
-            adults: guests.adults,
-            children: guests.children,
-            infants: guests.infants,
-            checkinTime,
-            checkoutTime,
-            propertyImage: filename,
-          }),
-        );
-        return;
-      }
-
-      const response = await fetch(`${API_URL}/booking-interest/availability`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${data}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          userId: userId,
-          propertyId: propertyId,
-          dateFrom: date?.from,
-          dateTo: date?.to,
-          guests: getTotalGuests(),
-        }),
-      });
-      if (!response.ok) {
-        return;
-      }
-      setIsValid(true);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-  function getDateRange(start: Date, end: Date) {
-    const dates = [];
-    const current = new Date(start);
-    const final = new Date(end);
-
-    while (current < final) {
-      dates.push(new Date(current));
-      current.setDate(current.getDate() + 1);
-    }
-
-    // Remove checkout date
-
-    return dates;
-  }
-
-  // Check for overlap
-  function hasDateOverlap() {
-    if (!date?.from || !date?.to) return false;
-
-    const range = getDateRange(date.from, date.to).map((d) => formatRevDate(d)); // You already have formatRevDate()
-
-    return range.some((d) => unavailableDates.includes(d));
-  }
+  const booked = useMemo(() => bookedSet(unavailableDates), [unavailableDates]);
+  const range: StayRange = date ?? {};
+  const full = isFullRange(range);
+  const nights = nightsOf(range);
+  // chosen, then booked by someone else (availability refetched meanwhile)
+  const clash = full && hasBookedNight(range, booked);
+  const subtotal = nightly !== null && full ? nightly * nights : null;
+  const totalGuests = guests.adults + guests.children;
   const filename = propertyImages?.[0]?.split("/").pop() ?? "";
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("bailan", filename);
-  }
+  const disabledDay = useMemo(() => stayDayDisabled(range, booked, focus), [range.from, range.to, booked, focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("get tyep", Object.prototype.toString.call(date?.from));
-  }
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("we have got this date", date?.from);
-  }
-  useEffect(() => {
-    if (!propertyId) return;
-
-    setBookingQuery({
+  // A range that got booked meanwhile is not published as a checkout link: the
+  // phone bar then offers "Check availability" (the date sheet says why).
+  const checkin = full && !clash ? format(range.from as Date, "yyyy-MM-dd") : undefined;
+  const checkout = full && !clash ? format(range.to as Date, "yyyy-MM-dd") : undefined;
+  // What checkout reads; the phone bar's Reserve uses it too (AuthContext).
+  const query = useMemo(
+    () => ({
       propertyId,
-      checkin: date?.from ? format(date.from, "yyyy-MM-dd") : undefined,
-      checkout: date?.to ? format(date.to, "yyyy-MM-dd") : undefined,
-      guests: getTotalGuests(),
-      nights: nightsCount,
+      checkin,
+      checkout,
+      guests: totalGuests,
+      nights: full ? nights : undefined,
       adults: guests.adults,
       children: guests.children,
       infants: guests.infants,
       checkinTime,
       checkoutTime,
       propertyImage: filename,
-    });
-  }, [
-    propertyId,
-    date?.from,
-    date?.to,
-    nightsCount,
-    guests.adults,
-    guests.children,
-    guests.infants,
-    checkinTime,
-    checkoutTime,
-    filename,
-  ]);
-  // function findDate(){
-  //   unavailableDates.forEach((item)=>{date?.from==})
-  // }
-
-  console.log(
-    "All dates",
-
-    unavailableDates,
-    date?.from?.toISOString().slice(0, 10),
+    }),
+    [propertyId, checkin, checkout, totalGuests, full, nights, guests.adults, guests.children, guests.infants, checkinTime, checkoutTime, filename],
   );
-  function getModalRoot() {
-    let root = document.getElementById("modal-root");
-    if (!root) {
-      root = document.createElement("div");
-      root.id = "modal-root";
-      document.body.appendChild(root);
-    }
-    return root;
-  }
-  if (openPriceModal) {
-    return createPortal(
-      <div
-        id="modal"
-        ref={modalRef}
-        className={
-          openPriceModal
-            ? "fixed inset-x-0 bottom-0 z-[1001] bg-white rounded-t-xl shadow-xl"
-            : "hidden md:block"
-        }
-      >
-        {/* return (
-    <div
-      id="modal"
-      className={
-        openPriceModal
-          ? "slide-up border rounded-xl shadow-lg isolate z-[9999]"
-          : "hidden md:block border rounded-xl shadow-lg"
-      }
-    > */}
-        <Card className="">
-          <CardContent className="p-0">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <div>
-                  <span className="text-2xl font-semibold font-bricolage">
-                    {priceLabel}
-                  </span>
-                  {hasPrice ? (
-                    <span className="text-gray-600"> per night</span>
-                  ) : null}
-                </div>
-                <div
-                  onClick={() => setOpenPriceModal(false)}
-                  className="md:hidden"
+  const href = checkoutPathFor(propertyId, query);
+  useEffect(() => {
+    if (propertyId) setBookingQuery(query);
+  }, [propertyId, query, setBookingQuery]);
+
+  // Sheets live in shared state: never left open for the next stay page.
+  useEffect(
+    () => () => {
+      setOpenPriceModal(false);
+      setOpenStayDates(false);
+    },
+    [setOpenPriceModal, setOpenStayDates],
+  );
+
+  useEffect(() => {
+    if (!guestsOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (guestsRef.current && !guestsRef.current.contains(e.target as Node)) setGuestsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setGuestsOpen(false);
+      guestsButtonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [guestsOpen]);
+
+  const openCalendar = (f: RangeFocus) => {
+    setGuestsOpen(false);
+    setFocus(f);
+    setCalendarOpen(true);
+  };
+  const clashMessage = () => toast.error("Some of those nights were just booked. Please pick other dates.");
+  const noteInterest = () => recordBookingInterest({ propertyId, from: range.from, to: range.to, guests: totalGuests });
+
+  // The card's action.
+  const cardAction = !hasPrice ? (
+    <button type="button" disabled className={cn(reservePillCls, "cursor-not-allowed bg-gray-200 text-stone shadow-none [@media(hover:hover)]:hover:bg-gray-200 [@media(hover:hover)]:hover:shadow-none active:scale-100")}>
+      Price on request
+    </button>
+  ) : !full ? (
+    <button type="button" className={reservePillCls} onClick={() => openCalendar(range.from ? "to" : "from")}>
+      Check availability
+    </button>
+  ) : clash ? (
+    <button
+      type="button"
+      className={reservePillCls}
+      onClick={() => {
+        clashMessage();
+        openCalendar("from");
+      }}
+    >
+      Reserve
+    </button>
+  ) : (
+    <Link href={href} prefetch={false} className={reservePillCls} onClick={noteInterest}>
+      Reserve
+    </Link>
+  );
+
+  // The phone price sheet's action: leaves through the sheet's own history
+  // entry, so Back from checkout returns to the stay page, not a dead sheet.
+  const sheetAction = !hasPrice ? (
+    <button type="button" disabled className={cn(reservePillCls, "cursor-not-allowed bg-gray-200 text-stone shadow-none active:scale-100")}>
+      Price on request
+    </button>
+  ) : !full || clash ? (
+    <button
+      type="button"
+      className={reservePillCls}
+      onClick={() => {
+        if (clash) clashMessage();
+        setOpenStayDates(true);
+      }}
+    >
+      {full ? "Reserve" : "Check availability"}
+    </button>
+  ) : (
+    <Link
+      href={href}
+      prefetch={false}
+      className={reservePillCls}
+      onClick={(e) => {
+        noteInterest();
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        leaveLayersThen(() => {
+          setOpenPriceModal(false);
+          router.push(href);
+        });
+      }}
+    >
+      Reserve
+    </Link>
+  );
+
+  return (
+    <>
+      <div className="hidden rounded-xl border border-gray-200 bg-white p-6 font-poppins text-absoluteDark shadow-[0_6px_16px_rgba(0,0,0,0.12)] md:block">
+        <div className="mb-6 flex flex-wrap items-baseline gap-x-1.5" aria-live="polite">
+          {nightly === null ? (
+            <span className="font-bricolage text-[22px] font-semibold">Price on request</span>
+          ) : subtotal !== null ? (
+            <>
+              <span className="font-bricolage text-[22px] font-semibold tabular-nums">{formatINR(subtotal)}</span>
+              <span className="text-base text-graphite">for {nightsText(nights)}</span>
+            </>
+          ) : (
+            <>
+              <span className="font-bricolage text-[22px] font-semibold tabular-nums">{formatINR(nightly)}</span>
+              <span className="text-base text-graphite">night</span>
+            </>
+          )}
+        </div>
+
+        <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+          <div className="rounded-xl border border-gray-400">
+            {/* Anchor = the whole date row, so the calendar centres on the card. */}
+            <PopoverAnchor ref={dateRowRef} className="grid grid-cols-2">
+              <PopoverTrigger asChild>
+                <button type="button" onClick={() => setFocus("from")} className={fieldCls("rounded-tl-xl", calendarOpen && focus === "from")}>
+                  <span className={LABEL}>Check-in</span>
+                  <span className={cn("mt-1 block truncate text-sm", !range.from && "text-stone")}>{range.from ? formatStayDay(range.from) : "Add date"}</span>
+                </button>
+              </PopoverTrigger>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => setFocus(range.from ? "to" : "from")}
+                  className={fieldCls("rounded-tr-xl border-l border-gray-400", calendarOpen && focus === "to")}
                 >
-                  <X />
-                </div>
-              </div>
-
-              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-                <div className="border border-gray-300 rounded-lg mb-4">
-                  {/* Anchor = the whole date row, so the calendar centres on the card
-                      (two triggers alone anchored it to CHECK-OUT and it spilled right). */}
-                  <PopoverAnchor className="grid grid-cols-2 divide-x divide-gray-300">
-                    <PopoverTrigger asChild>
-                      <button type="button" className="w-full text-left p-3 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen hover:bg-gray-50 transition-colors rounded-tl-lg">
-                        <span className="block text-xs font-semibold uppercase">
-                          CHECK-IN
-                        </span>
-                        <span className="block mt-1 text-base">
-                          {/* {findDate()} */}
-                          {/*filterformatDate(date?.from) */}
-                          {formatDate(date?.from)}
-                        </span>
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverTrigger asChild>
-                      <button type="button" className="w-full text-left p-3 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen hover:bg-gray-50 transition-colors rounded-tr-lg">
-                        <span className="block text-xs font-semibold uppercase">
-                          CHECK-OUT
-                        </span>
-                        <span className="block mt-1 text-base">
-                          {formatDate(date?.to)}
-                        </span>
-                      </button>
-                    </PopoverTrigger>
-                  </PopoverAnchor>
-
-                  {/* <div
-                className="border-t border-gray-300 p-3 cursor-pointer hover:bg-gray-50 transition-colors rounded-b-lg flex justify-between items-center"
-                onClick={toggleGuestsDropdown}
+                  <span className={LABEL}>Check-out</span>
+                  <span className={cn("mt-1 block truncate text-sm", !range.to && "text-stone")}>{range.to ? formatStayDay(range.to) : "Add date"}</span>
+                </button>
+              </PopoverTrigger>
+            </PopoverAnchor>
+            <div ref={guestsRef} className="relative border-t border-gray-400">
+              <button
+                ref={guestsButtonRef}
+                type="button"
+                aria-expanded={guestsOpen}
+                aria-controls={guestsOpen ? "stay-guests-panel" : undefined}
+                onClick={() => setGuestsOpen((v) => !v)}
+                className={fieldCls("flex items-center justify-between gap-3 rounded-b-xl", guestsOpen)}
               >
-                <div>
-                  <div className="text-xs font-semibold uppercase">GUESTS</div>
-                  <div className="mt-1 text-base">{getGuestsText()}</div>
-                </div>
-                <div>
-                  {showGuestsDropdown ? (
-                    <ChevronUp size={18} />
-                  ) : (
-                    <ChevronDown size={18} />
-                  )}
-                </div>
-              </div> */}
-                  <div ref={guestsRef} className="relative">
-                    <div
-                      className="border-t border-gray-300 p-3 cursor-pointer hover:bg-gray-50 transition-colors rounded-b-lg flex justify-between items-center"
-                      onClick={toggleGuestsDropdown}
-                    >
-                      <div>
-                        <div className="text-xs font-semibold uppercase">
-                          GUESTS
-                        </div>
-                        <div className="mt-1 text-base">{getGuestsText()}</div>
-                      </div>
-                      {showGuestsDropdown ? (
-                        <ChevronUp size={18} />
-                      ) : (
-                        <ChevronDown size={18} />
-                      )}
-                    </div>
-
-                    {showGuestsDropdown && (
-                      <div className="absolute z-10 bg-white border border-gray-200 rounded-lg shadow-lg p-4 left-0 right-0 mt-2">
-                        <div className="">
-                          <div className="space-y-4">
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <div className="font-medium">Adults</div>
-                                <div className="text-sm text-gray-600">
-                                  Age 18+
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange("adults", guests.adults - 1)
-                                  }
-                                  disabled={guests.adults <= 1}
-                                >
-                                  -
-                                </Button>
-                                <span className="w-6 text-center">
-                                  {guests.adults}
-                                </span>
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange("adults", guests.adults + 1)
-                                  }
-                                  disabled={getTotalGuests() >= allowedGuests}
-                                >
-                                  +
-                                </Button>
-                              </div>
-                            </div>
-
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <div className="font-medium">Children</div>
-                                <div className="text-sm text-gray-600">
-                                  Ages 2-12
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange(
-                                      "children",
-                                      guests.children - 1,
-                                    )
-                                  }
-                                  disabled={guests.children <= 0}
-                                >
-                                  -
-                                </Button>
-                                <span className="w-6 text-center">
-                                  {guests.children}
-                                </span>
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange(
-                                      "children",
-                                      guests.children + 1,
-                                    )
-                                  }
-                                  disabled={getTotalGuests() >= allowedGuests}
-                                >
-                                  +
-                                </Button>
-                              </div>
-                            </div>
-
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <div className="font-medium">Infants</div>
-                                <div className="text-sm text-gray-600">
-                                  Under 2
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange("infants", guests.infants - 1)
-                                  }
-                                  disabled={guests.infants <= 0}
-                                >
-                                  -
-                                </Button>
-                                <span className="w-6 text-center">
-                                  {guests.infants}
-                                </span>
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() => {
-                                    if (guests.infants < 5) {
-                                      onGuestChange(
-                                        "infants",
-                                        guests.infants + 1,
-                                      );
-                                    }
-                                  }}
-                                >
-                                  +
-                                </Button>
-                              </div>
-                            </div>
-
-                            {/* <div className="flex justify-between items-center">
-                  <div>
-                    <div className="font-medium">Pets</div>
-                    <div className="text-sm text-gray-600">
-                      Bringing a service animal?
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full"
-                      onClick={() => onGuestChange("pets", guests.pets - 1)}
-                      disabled={guests.pets <= 0}
-                    >
-                      -
-                    </Button>
-                    <span className="w-6 text-center">{guests.pets}</span>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full"
-                      onClick={() => onGuestChange("pets", guests.pets + 1)}
-                    >
-                      +
-                    </Button>
-                  </div>
-                </div> */}
-
-                            <div className="text-sm text-gray-600 pt-2 border-t">
-                              {/* This place has a maximum of 2 guests, not including infants.
-                  Pets aren't allowed. */}
-                            </div>
-
-                            <div className="flex justify-end">
-                              <Button
-                                variant="default"
-                                className="bg-primaryGreen hover:brightGreen"
-                                onClick={toggleGuestsDropdown}
-                              >
-                                Close
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <PopoverContent
-                  className="w-auto h-auto max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-0 z-[10001] origin-[--radix-popover-content-transform-origin] motion-reduce:!animate-none"
-                  align="center"
-                  container={modalRef.current}
-                  side={isMobile ? "top" : "bottom"}
-                  sideOffset={isMobile ? -120 : -70}
+                <span className="min-w-0">
+                  <span className={LABEL}>Guests</span>
+                  <span className="mt-1 block truncate text-sm">{bookingGuestSummary(guests)}</span>
+                </span>
+                <ChevronDown className={cn("h-5 w-5 shrink-0 transition-transform duration-200 motion-reduce:transition-none", guestsOpen && "rotate-180")} aria-hidden="true" />
+              </button>
+              {guestsOpen ? (
+                <div
+                  id="stay-guests-panel"
+                  role="group"
+                  aria-label="Guests"
+                  className="absolute right-0 top-full z-20 mt-2 w-[max(100%,20rem)] rounded-xl bg-white p-4 shadow-[0_6px_20px_rgba(0,0,0,0.2)] ring-1 ring-black/5 animate-in fade-in-0 slide-in-from-top-1 duration-150 motion-reduce:animate-none"
                 >
-                  <div className="p-4 border-b">
-                    <h3 className="text-base font-semibold">Select dates</h3>
-                    <div className="text-sm text-gray-600 mt-1">
-                      Add your travel dates for exact pricing
-                    </div>
-                  </div>
-                  {/* Calendar always rendered (no size jump); covered while dates load. */}
-                  <div className="p-4 relative" aria-busy={loading || undefined}>
-                    {loading ? (
-                      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/80" role="status">
-                        <div className="h-8 w-8 border-4 border-gray-300 border-t-black rounded-full animate-spin motion-reduce:animate-none"></div>
-                        <p className="text-sm mt-2 text-gray-600">
-                          Loading dates...
-                        </p>
-                      </div>
-                    ) : null}
-                      <Calendar
-                        mode="range"
-                        defaultMonth={date?.from}
-                        selected={activation ? date : undefined}
-                        onSelect={onDateSelect}
-                        numberOfMonths={isMobile ? 1 : 2}
-                        disabled={[
-                          { before: new Date() }, // disable past dates
-                          ...unavailableDates.map((d) => new Date(d)), // disable specific unavailable dates
-                          // ...(date?.from
-                          //   ? [
-                          //       (d: Date) =>
-                          //         d.toDateString() === date.from!.toDateString(),
-                          //     ]
-                          //   : []),
-                        ]}
-                        classNames={{
-                          day_selected:
-                            "bg-black text-white hover:bg-black hover:text-white ",
-                          day_range_middle:
-                            "aria-selected:bg-gray-100 aria-selected:text-black",
-                          day_range_end:
-                            "bg-black text-white hover:bg-black hover:text-white",
-                          day_range_start:
-                            "bg-black text-white hover:bg-black hover:text-white",
-                        }}
-                      />
-                  </div>
-                  <div className="p-4 flex justify-between border-t">
-                    <Button
-                      variant="ghost"
-                      disabled={!date?.from}
-                      onClick={() => onDateSelect(undefined)}
-                    >
-                      Clear dates
-                    </Button>
-                    <Button
-                      className="bg-primaryGreen hover:bg-brightGreen text-white"
-                      onClick={() => setCalendarOpen(false)}
-                    >
-                      Close
-                    </Button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-
-              <div onClick={() => hasPrice && createReserveRecord()}>
-                {!hasPrice ? (
-                  <Button
-                    disabled
-                    className="w-full flex justify-center items-center text-center py-3 px bg-gray-300 text-base font-bricolage text-gray-600 h-10 rounded-lg font-medium"
-                  >
-                    Price on request
-                  </Button>
-                ) : isAuth || isValid ? (
-                  activation ? (
-                    date?.from && date?.to ? (
-                      hasDateOverlap() ? (
-                        <Button
-                          className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                          onClick={() =>
-                            toast.error(
-                              "Selected date overlaps with other bookings",
-                            )
-                          }
-                        >
-                          Reserve
-                        </Button>
-                      ) : formatRevDate(new Date(date?.from)) ==
-                        formatRevDate(new Date(date?.to)) ? (
-                        <Button
-                          className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                          onClick={() =>
-                            toast.error(
-                              "Checkin and Checkout date cannot be same",
-                            )
-                          }
-                        >
-                          Reserve
-                        </Button>
-                      ) : (
-                        <Link
-                          href={{
-                            pathname: `/book/stay/${propertyId}`,
-                            query: {
-                              checkin: date?.from
-                                ? format(date.from, "yyyy-MM-dd")
-                                : undefined,
-                              checkout: date?.to
-                                ? format(date.to, "yyyy-MM-dd")
-                                : undefined,
-                              guests: getTotalGuests(),
-                              nights: nightsCount,
-                              adults: guests.adults,
-                              children: guests.children,
-                              infants: guests.infants,
-                              checkinTime: checkinTime,
-                              checkoutTime: checkoutTime,
-                              propertyImage: filename,
-                            },
-                          }}
-                          className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                        >
-                          Reserve
-                        </Link>
-                      )
-                    ) : (
-                      <Button
-                        className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                        onClick={() => {
-                          toast.error("Select both dates");
-                        }}
-                      >
-                        {"Check availability"}
-                      </Button>
-                    )
-                  ) : (
-                    <Button
-                      className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
+                  <GuestSteppers guests={guests} max={allowedGuests} onChange={onGuestChange} />
+                  <div className="mt-2 flex justify-end">
+                    <button
+                      type="button"
+                      className={textButtonCls}
                       onClick={() => {
-                        toast.error("Select dates");
+                        setGuestsOpen(false);
+                        guestsButtonRef.current?.focus();
                       }}
                     >
-                      Check availability
-                    </Button>
-                  )
-                ) : (
-                  <Button
-                    className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                    // onClick={() => toast.error("Check if you are logged in")}
-                  >
-                    Check availability
-                  </Button>
-                )}
-              </div>
-              {(date?.from || date?.to) && (
-                <>
-                  <div className="text-center text-sm text-gray-600 mt-2">
-                    You won't be charged yet
-                  </div>
-
-                  <div className="mt-4 space-y-2">
-                    <div className="flex justify-between ">
-                      <div className=" text-sm ">
-                        {priceLabel} x {nightsCount}{" "}
-                        night
-                        {nightsCount !== 1 ? "s" : ""}
-                      </div>
-                      <div className="text-sm">
-                        {totalLabel}
-                      </div>
-                    </div>
-
-                    <div className="flex justify-between">
-                      {/* <div className="underline text-sm">
-                      Majestic Escape Service Fee
-                    </div>
-                    <div className="text-sm">
-                      ₹
-                      {calculateServicFee(
-                        pricePerNight * nightsCount
-                      ).toLocaleString("en-IN")}
-                    </div> */}
-                    </div>
-
-                    <div className="flex justify-between pt-4 border-t ">
-                      <div>Total before taxes</div>
-                      <div>{totalLabel}</div>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className=" justify-center hidden p-4 border-t">
-              <Button
-                variant="ghost"
-                className="text-sm flex items-center gap-1"
-              >
-                <Flag className="h-4 w-4" />
-                Report this listing
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>,
-      getModalRoot(),
-    );
-  } else {
-    return (
-      <div
-        id="modal"
-        className={
-          openPriceModal
-            ? "slide-up border rounded-xl shadow-lg isolate z-[9999]"
-            : "hidden md:block border rounded-xl shadow-lg"
-        }
-      >
-        <Card className="">
-          <CardContent className="p-0">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <div>
-                  <span className="text-2xl font-semibold font-bricolage">
-                    {priceLabel}
-                  </span>
-                  {hasPrice ? (
-                    <span className="text-gray-600"> per night</span>
-                  ) : null}
-                </div>
-                <div
-                  onClick={() => setOpenPriceModal(false)}
-                  className="md:hidden"
-                >
-                  <X />
-                </div>
-              </div>
-
-              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-                <div className="border border-gray-300 rounded-lg mb-4">
-                  {/* Anchor = the whole date row, so the calendar centres on the card
-                      (two triggers alone anchored it to CHECK-OUT and it spilled right). */}
-                  <PopoverAnchor ref={dateRowRef} className="grid grid-cols-2 divide-x divide-gray-300">
-                    <PopoverTrigger asChild>
-                      <button type="button" className="w-full text-left p-3 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen hover:bg-gray-50 transition-colors rounded-tl-lg">
-                        <span className="block text-xs font-semibold uppercase">
-                          CHECK-IN
-                        </span>
-                        <span className="block mt-1 text-base">
-                          {activation
-                            ? date?.from
-                              ? formatDate(date.from)
-                              : "Add date"
-                            : "Add Date"}
-                        </span>
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverTrigger asChild>
-                      <button type="button" className="w-full text-left p-3 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen hover:bg-gray-50 transition-colors rounded-tr-lg">
-                        <span className="block text-xs font-semibold uppercase">
-                          CHECK-OUT
-                        </span>
-                        <span className="block mt-1 text-base">
-                          {activation
-                            ? date?.to
-                              ? formatDate(date.to)
-                              : "Add date"
-                            : "Add date"}
-                        </span>
-                      </button>
-                    </PopoverTrigger>
-                  </PopoverAnchor>
-
-                  {/* <div
-                className="border-t border-gray-300 p-3 cursor-pointer hover:bg-gray-50 transition-colors rounded-b-lg flex justify-between items-center"
-                onClick={toggleGuestsDropdown}
-              >
-                <div>
-                  <div className="text-xs font-semibold uppercase">GUESTS</div>
-                  <div className="mt-1 text-base">{getGuestsText()}</div>
-                </div>
-                <div>
-                  {showGuestsDropdown ? (
-                    <ChevronUp size={18} />
-                  ) : (
-                    <ChevronDown size={18} />
-                  )}
-                </div>
-              </div> */}
-                  <div ref={guestsRef} className="relative">
-                    <div
-                      className="border-t border-gray-300 p-3 cursor-pointer hover:bg-gray-50 transition-colors rounded-b-lg flex justify-between items-center"
-                      onClick={toggleGuestsDropdown}
-                    >
-                      <div>
-                        <div className="text-xs font-semibold uppercase">
-                          GUESTS
-                        </div>
-                        <div className="mt-1 text-base">{getGuestsText()}</div>
-                      </div>
-                      {showGuestsDropdown ? (
-                        <ChevronUp size={18} />
-                      ) : (
-                        <ChevronDown size={18} />
-                      )}
-                    </div>
-
-                    {showGuestsDropdown && (
-                      <div className="absolute z-10 bg-white border border-gray-200 rounded-lg shadow-lg p-4 left-0 right-0 mt-2">
-                        <div className="">
-                          <div className="space-y-4">
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <div className="font-medium">Adults</div>
-                                <div className="text-sm text-gray-600">
-                                  Age 18+
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange("adults", guests.adults - 1)
-                                  }
-                                  disabled={guests.adults <= 1}
-                                >
-                                  -
-                                </Button>
-                                <span className="w-6 text-center">
-                                  {guests.adults}
-                                </span>
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange("adults", guests.adults + 1)
-                                  }
-                                  disabled={getTotalGuests() >= allowedGuests}
-                                >
-                                  +
-                                </Button>
-                              </div>
-                            </div>
-
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <div className="font-medium">Children</div>
-                                <div className="text-sm text-gray-600">
-                                  Ages 2-12
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange(
-                                      "children",
-                                      guests.children - 1,
-                                    )
-                                  }
-                                  disabled={guests.children <= 0}
-                                >
-                                  -
-                                </Button>
-                                <span className="w-6 text-center">
-                                  {guests.children}
-                                </span>
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange(
-                                      "children",
-                                      guests.children + 1,
-                                    )
-                                  }
-                                  disabled={getTotalGuests() >= allowedGuests}
-                                >
-                                  +
-                                </Button>
-                              </div>
-                            </div>
-
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <div className="font-medium">Infants</div>
-                                <div className="text-sm text-gray-600">
-                                  Under 2
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() =>
-                                    onGuestChange("infants", guests.infants - 1)
-                                  }
-                                  disabled={guests.infants <= 0}
-                                >
-                                  -
-                                </Button>
-                                <span className="w-6 text-center">
-                                  {guests.infants}
-                                </span>
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-full"
-                                  onClick={() => {
-                                    if (guests.infants < 5) {
-                                      onGuestChange(
-                                        "infants",
-                                        guests.infants + 1,
-                                      );
-                                    }
-                                  }}
-                                >
-                                  +
-                                </Button>
-                              </div>
-                            </div>
-
-                            {/* <div className="flex justify-between items-center">
-                  <div>
-                    <div className="font-medium">Pets</div>
-                    <div className="text-sm text-gray-600">
-                      Bringing a service animal?
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full"
-                      onClick={() => onGuestChange("pets", guests.pets - 1)}
-                      disabled={guests.pets <= 0}
-                    >
-                      -
-                    </Button>
-                    <span className="w-6 text-center">{guests.pets}</span>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full"
-                      onClick={() => onGuestChange("pets", guests.pets + 1)}
-                    >
-                      +
-                    </Button>
-                  </div>
-                </div> */}
-
-                            <div className="text-sm text-gray-600 pt-2 border-t">
-                              {/* This place has a maximum of 2 guests, not including infants.
-                  Pets aren't allowed. */}
-                            </div>
-
-                            <div className="flex justify-end">
-                              <Button
-                                variant="default"
-                                className="bg-primaryGreen hover:brightGreen"
-                                onClick={toggleGuestsDropdown}
-                              >
-                                Close
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <CardCalendarContent
-                  open={calendarOpen}
-                  onOpenChange={setCalendarOpen}
-                  rowRef={dateRowRef}
-                  className="w-auto h-auto overflow-y-auto p-0 z-[1000001] origin-[--radix-popover-content-transform-origin] motion-reduce:!animate-none"
-                >
-                  {/* Hidden on short windows so the whole calendar fits on screen
-                      without scrolling (the CHECK-IN / CHECK-OUT labels already say it). */}
-                  <div className="p-4 border-b [@media(max-height:700px)]:hidden">
-                    <h3 className="text-base font-semibold">Select dates</h3>
-                    <div className="text-sm text-gray-600 mt-1">
-                      Add your travel dates for exact pricing
-                    </div>
-                  </div>
-                  {/* The calendar is always rendered, so the popover keeps its size (no
-                      jump) while the booked dates load; until then it is covered and
-                      cannot be clicked. */}
-                  <div className="p-4 relative" aria-busy={loading || undefined}>
-                    {loading ? (
-                      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/80" role="status">
-                        <div className="h-8 w-8 border-4 border-gray-300 border-t-black rounded-full animate-spin motion-reduce:animate-none"></div>
-                        <p className="text-sm mt-2 text-gray-600">
-                          Loading dates...
-                        </p>
-                      </div>
-                    ) : null}
-                      <Calendar
-                        mode="range"
-                        defaultMonth={date?.from}
-                        selected={activation ? date : undefined}
-                        onSelect={onDateSelect}
-                        numberOfMonths={isMobile ? 1 : 2}
-                        disabled={[
-                          { before: new Date() }, // disable past dates
-                          ...unavailableDates.map((d) => new Date(d)), // disable specific unavailable dates
-                          // ...(date?.from
-                          //   ? [
-                          //       (d: Date) =>
-                          //         d.toDateString() === date.from!.toDateString(),
-                          //     ]
-                          //   : []),
-                        ]}
-                        classNames={{
-                          day_selected:
-                            "bg-black text-white hover:bg-black hover:text-white ",
-                          day_range_middle:
-                            "aria-selected:bg-gray-100 aria-selected:text-black",
-                          day_range_end:
-                            "bg-black text-white hover:bg-black hover:text-white",
-                          day_range_start:
-                            "bg-black text-white hover:bg-black hover:text-white",
-                        }}
-                      />
-                  </div>
-                  <div className="p-4 [@media(max-height:700px)]:py-3 flex justify-between border-t">
-                    <Button
-                      variant="ghost"
-                      disabled={!date?.from}
-                      onClick={() => onDateSelect(undefined)}
-                    >
-                      Clear dates
-                    </Button>
-                    <Button
-                      className="bg-primaryGreen hover:bg-brightGreen text-white"
-                      onClick={() => setCalendarOpen(false)}
-                    >
                       Close
-                    </Button>
+                    </button>
                   </div>
-                </CardCalendarContent>
-              </Popover>
+                </div>
+              ) : null}
+            </div>
+          </div>
 
-              <div onClick={() => hasPrice && createReserveRecord()}>
-                {!hasPrice ? (
-                  <Button
-                    disabled
-                    className="w-full flex justify-center items-center text-center py-3 px bg-gray-300 text-base font-bricolage text-gray-600 h-10 rounded-lg font-medium"
-                  >
-                    Price on request
-                  </Button>
-                ) : isAuth || isValid ? (
-                  activation ? (
-                    date?.from && date?.to ? (
-                      hasDateOverlap() ? (
-                        <Button
-                          className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                          onClick={() =>
-                            toast.error(
-                              "Selected date overlaps with other bookings",
-                            )
-                          }
-                        >
-                          Reserve
-                        </Button>
-                      ) : formatRevDate(new Date(date?.from)) ==
-                        formatRevDate(new Date(date?.to)) ? (
-                        <Button
-                          className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                          onClick={() =>
-                            toast.error(
-                              "Checkin and Checkout date cannot be same",
-                            )
-                          }
-                        >
-                          Reserve
-                        </Button>
-                      ) : (
-                        <Link
-                          href={{
-                            pathname: `/book/stay/${propertyId}`,
+          <CardCalendarContent
+            open={calendarOpen}
+            onOpenChange={setCalendarOpen}
+            rowRef={dateRowRef}
+            className="h-auto w-auto overflow-y-auto rounded-3xl border-0 p-0 z-[1000001] [@media(max-height:700px)]:[&_button[name=day]]:h-8 [@media(max-height:700px)]:[&_button[name=day]]:w-8 shadow-[0_6px_24px_rgba(0,0,0,0.18)] ring-1 ring-black/5 origin-[--radix-popover-content-transform-origin] motion-reduce:!animate-none"
+          >
+            {/* Hidden on short windows so the whole calendar fits on screen
+                without scrolling (the CHECK-IN / CHECK-OUT labels already say it). */}
+            <div className="px-6 pb-2 pt-5 [@media(max-height:700px)]:hidden" aria-live="polite">
+              <h3 className="font-bricolage text-[22px] font-semibold leading-tight">
+                {full ? nightsText(nights) : range.from ? "Select check-out date" : "Select dates"}
+              </h3>
+              <p className="mt-1 text-sm text-stone">
+                {full ? formatStayRange(range.from as Date, range.to as Date) : "Add your travel dates for exact pricing"}
+              </p>
+            </div>
+            {/* The calendar is always rendered, so the popover keeps its size (no
+                jump) while the booked dates load; until then it is covered and
+                cannot be clicked. */}
+            <div className="relative px-6 pb-2 pt-3" aria-busy={loading || undefined}>
+              {loading ? (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/80" role="status">
+                  <Loader2 className="h-6 w-6 text-absoluteDark motion-safe:animate-spin" aria-hidden="true" />
+                  <p className="mt-2 text-sm text-graphite">Loading dates…</p>
+                </div>
+              ) : null}
+              <StayCalendar range={range} onChange={(r) => acceptablePick(r, booked) && onDateSelect(r)} focus={focus} disabled={disabledDay} months={2} toMonth={null} />
+            </div>
+            <div className="flex items-center justify-between gap-4 px-6 pb-5 pt-2 [@media(max-height:700px)]:pb-3">
+              <button type="button" className={textButtonCls} disabled={!range.from} onClick={() => onDateSelect(undefined)}>
+                Clear dates
+              </button>
+              <button type="button" className={cn(darkButtonCls, "h-10 px-5 text-sm")} onClick={() => setCalendarOpen(false)}>
+                Close
+              </button>
+            </div>
+          </CardCalendarContent>
+        </Popover>
 
-                            query: {
-                              checkin: date?.from
-                                ? format(date.from, "yyyy-MM-dd")
-                                : undefined,
-                              checkout: date?.to
-                                ? format(date.to, "yyyy-MM-dd")
-                                : undefined,
-                              guests: getTotalGuests(),
-                              nights: nightsCount,
-                              adults: guests.adults,
-                              children: guests.children,
-                              infants: guests.infants,
-                              checkinTime: checkinTime,
-                              checkoutTime: checkoutTime,
-                              propertyImage: filename,
-                            },
-                          }}
-                          className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                        >
-                          Reserve
-                        </Link>
-                      )
-                    ) : (
-                      <Button
-                        className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                        onClick={() => {
-                          toast.error("Select both dates");
-                        }}
-                      >
-                        {"Check availability"}
-                      </Button>
-                    )
-                  ) : (
-                    <Button
-                      className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                      onClick={() => {
-                        toast.error("Select dates");
-                      }}
-                    >
-                      Check availability
-                    </Button>
-                  )
-                ) : (
-                  <Button
-                    className="w-full flex justify-center items-center text-center py-3 px bg-primaryGreen text-base font-bricolage hover:bg-brightGreen text-white h-10 rounded-lg font-medium"
-                    // onClick={() => toast.error("Check if you are logged in")}
-                  >
-                    Check availability
-                  </Button>
-                )}
+        <div className="mt-4">{cardAction}</div>
+        {full ? (
+          <>
+            <p className="mt-3 text-center text-sm text-graphite">You won&apos;t be charged yet</p>
+            {subtotal !== null ? (
+              <div className="mt-5 space-y-4 text-[15px]">
+                <div className="flex justify-between gap-4">
+                  <span className="underline decoration-gray-400 underline-offset-2">
+                    {formatINR(nightly)} x {nightsText(nights)}
+                  </span>
+                  <span className="tabular-nums">{formatINR(subtotal)}</span>
+                </div>
+                <div className="flex justify-between gap-4 border-t border-gray-200 pt-4 font-semibold">
+                  <span>Total before taxes</span>
+                  <span className="tabular-nums">{formatINR(subtotal)}</span>
+                </div>
               </div>
-              {(date?.from || date?.to) && (
-                <>
-                  <div className="text-center text-sm text-gray-600 mt-2">
-                    You won't be charged yet
-                  </div>
-
-                  <div className="mt-4 space-y-2">
-                    <div className="flex justify-between ">
-                      <div className=" text-sm ">
-                        {priceLabel} x {nightsCount}{" "}
-                        night
-                        {nightsCount !== 1 ? "s" : ""}
-                      </div>
-                      <div className="text-sm">
-                        {totalLabel}
-                      </div>
-                    </div>
-
-                    <div className="flex justify-between">
-                      {/* <div className="underline text-sm">
-                      Majestic Escape Service Fee
-                    </div>
-                    <div className="text-sm">
-                      ₹
-                      {calculateServicFee(
-                        pricePerNight * nightsCount
-                      ).toLocaleString("en-IN")}
-                    </div> */}
-                    </div>
-
-                    <div className="flex justify-between pt-4 border-t ">
-                      <div>Total before taxes</div>
-                      <div>{totalLabel}</div>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className=" justify-center hidden p-4 border-t">
-              <Button
-                variant="ghost"
-                className="text-sm flex items-center gap-1"
-              >
-                <Flag className="h-4 w-4" />
-                Report this listing
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+            ) : null}
+          </>
+        ) : null}
       </div>
-    );
-  }
+
+      {/* Phones: opened from the bottom price bar (components/ui/price-navigation). */}
+      <PriceDetailsSheet
+        open={openPriceModal}
+        onOpenChange={setOpenPriceModal}
+        pricePerNight={nightly}
+        range={range}
+        guests={guests}
+        maxGuests={allowedGuests}
+        onGuestChange={onGuestChange}
+        onChangeDates={() => setOpenStayDates(true)}
+        reserve={sheetAction}
+      />
+      <StayDatesSheet
+        open={openStayDates}
+        onOpenChange={setOpenStayDates}
+        value={range}
+        booked={booked}
+        loading={loading}
+        pricePerNight={nightly}
+        onSave={(r) => {
+          onDateSelect(r);
+          setOpenStayDates(false);
+        }}
+        returnFocus={() => document.querySelector<HTMLElement>("[data-price-nav] a, [data-price-nav] button")}
+      />
+    </>
+  );
 }
