@@ -869,7 +869,7 @@ const ManageBookings: React.FC = () => {
             className="w-full lg:w-auto"
           >
             {/* one swipeable row on phones (it used to wrap "Rejected" onto a second line) */}
-            <TabsList className="h-auto min-h-0 p-0 rounded-none bg-transparent border-b border-gray-200 w-full lg:w-auto flex flex-nowrap justify-start overflow-x-auto no-scrollbar">
+            <TabsList className="h-auto min-h-0 p-0 rounded-none bg-transparent border-b border-gray-200 w-full lg:w-auto flex flex-nowrap justify-start overflow-x-auto no-scrollbar pr-6 [mask-image:linear-gradient(to_right,#000_85%,transparent)] lg:pr-0 lg:[mask-image:none]">
               {[
                 { value: "all", label: "All" },
                 { value: "upcoming", label: "Upcoming" },
@@ -1007,15 +1007,18 @@ const ManageBookings: React.FC = () => {
               <Card key={booking?._id} className="p-4">
                 <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr),minmax(0,1fr),minmax(0,1fr),minmax(0,1fr),minmax(0,1.4fr)] gap-4">
                   <div className="flex min-w-0 flex-col lg:flex-row gap-4">
-                    <MediaImage
-                      alt={booking?.propertyId?.title || "Stay photo"}
-                      className="rounded-lg object-cover w-full h-48 lg:w-24 lg:h-24 shrink-0 bg-gray-100"
-                      height={96}
-                      src={booking?.propertyId?.photos?.[0] || PHOTO_PLACEHOLDER}
-                      unoptimized={!booking?.propertyId?.photos?.[0]}
-                      width={96}
-                      sizes="(max-width: 1023px) 100vw, 96px"
-                    />
+                    {/* the photo opens the trip too (Airbnb); "View details" below is the named, focusable link */}
+                    <Link href={`/booking-summary?${summaryParams.toString()}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
+                      <MediaImage
+                        alt=""
+                        className="rounded-lg object-cover w-full h-48 lg:w-24 lg:h-24 shrink-0 bg-gray-100"
+                        height={96}
+                        src={booking?.propertyId?.photos?.[0] || PHOTO_PLACEHOLDER}
+                        unoptimized={!booking?.propertyId?.photos?.[0]}
+                        width={96}
+                        sizes="(max-width: 1023px) 100vw, 96px"
+                      />
+                    </Link>
                     <div className="min-w-0 space-y-1">
                       <h3 className="font-medium text-absoluteDark line-clamp-2 break-words" title={booking?.propertyId?.title}>
                         {booking?.propertyId?.title || "Stay"}
@@ -1023,7 +1026,7 @@ const ManageBookings: React.FC = () => {
                       <p className="text-sm text-muted-foreground">
                         {[booking?.propertyId?.address?.city, booking?.propertyId?.address?.state]
                           .filter(Boolean)
-                          .join(", ") || "—"}
+                          .join(", ")}
                       </p>
                       <Link
                         href={`/booking-summary?${summaryParams.toString()}`}
@@ -1065,7 +1068,8 @@ const ManageBookings: React.FC = () => {
                   <div className="flex flex-wrap items-start gap-2 lg:justify-end">
                     <Button
                       size="sm"
-                      className="min-h-[44px] px-4 bg-primaryGreen text-white hover:bg-brightGreen lg:min-h-[32px]"
+                      variant="outline"
+                      className="min-h-[44px] px-4 border-primaryGreen bg-white text-primaryGreen hover:bg-gray-50 hover:text-primaryGreen lg:min-h-[32px]"
                       onClick={() => {
                         setShowInvoice(true);
                         getPayment(booking?._id);

@@ -604,8 +604,9 @@ const AnalyticsPage = () => {
   }
   return (
     <div ref={printRef} className="container mb-16 mx-auto space-y-6">
-      <div className="flex justify-between">
-        <div>
+      {/* phones: the button under the heading (beside it, the heading was a 5-line column at 320px) */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold font-bricolage text-absoluteDark mb-2">
             Revenue Insights
           </h1>
@@ -616,7 +617,7 @@ const AnalyticsPage = () => {
         </div>
         {hideButton ? null : (
           <Button
-            className="text-white bg-primaryGreen hover:bg-brightGreen rounded-3xl"
+            className="h-[44px] self-start text-white bg-primaryGreen hover:bg-brightGreen rounded-3xl"
             onClick={async () => {
               await setHideButton(true);
               handleDownloadPdf();
@@ -783,9 +784,6 @@ const AnalyticsPage = () => {
               {/* ₹{stats.total.toLocaleString()} */}
               {bookings?.length ?? 0}
             </div>
-            <p className="text-xs text-muted-foreground">
-              +20.1% from last period
-            </p>
           </CardContent>
         </Card>
         <Card>
@@ -800,9 +798,6 @@ const AnalyticsPage = () => {
               {/* ₹{stats.total.toLocaleString()} */}
               {bookings?.length != 0 ? totalPayment() : 0}
             </div>
-            <p className="text-xs text-muted-foreground">
-              +20.1% from last period
-            </p>
           </CardContent>
         </Card>
       </div>

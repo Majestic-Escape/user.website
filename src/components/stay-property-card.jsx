@@ -195,8 +195,9 @@ export default function StayCard({ property, includeTaxes, priority = false, dis
               </CarouselItem>
             ))}
           </CarouselContent>
-          <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2" />
-          <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2" />
+          {/* touch screens swipe (dots show the position), as on Airbnb; the 30 px arrows were too small to tap */}
+          <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2 [@media(hover:none)]:hidden" />
+          <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2 [@media(hover:none)]:hidden" />
         </Carousel>
 
         {/* <div className="absolute top-2 left-2 bg-white rounded-3xl text-absoluteDark text-sm px-3  shadow-lg py-1.5 font-medium">

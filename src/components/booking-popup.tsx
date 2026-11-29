@@ -37,11 +37,11 @@ export function BookingPopup({ isOpen, onClose }: BookingPopupProps) {
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Account Required</DialogTitle>
-          <DialogDescription>Login to your account or register to book the stay.</DialogDescription>
+          <DialogDescription>Log in or sign up to book this stay.</DialogDescription>
         </DialogHeader>
         <DialogFooter className="sm:justify-start">
           <Button type="button" variant="secondary" onClick={handleSignIn}>
-            Sign In
+            Log in
           </Button>
           <Button type="button" onClick={handleRegister}>
             Register

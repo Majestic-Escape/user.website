@@ -459,8 +459,11 @@ export default function ReviewSection({ reviews, isLoading, error, property }) {
 }
 
 function ReviewCard({ review, clamp = false }) {
-  const name = review?.user?.firstName || "Guest";
-  const when = formatDate(review?.createdAt, { month: "long", year: "numeric" });
+  // real data can carry a missing or non-text name, date or rating: omit, never crash
+  const first = review?.user?.firstName;
+  const name = (typeof first === "string" && first.trim()) || "Guest";
+  const when = formatDate(review?.createdAt, { month: "long", year: "numeric" }, "");
+  const stars = starCount(review?.rating);
   return (
     <article>
       <div className="flex items-center gap-3">
@@ -475,11 +478,13 @@ function ReviewCard({ review, clamp = false }) {
           {when ? <p className="text-sm text-stone">{when}</p> : null}
         </div>
       </div>
-      <div className="mt-2 flex" aria-label={`${starCount(review?.rating)} out of 5 stars`} role="img">
-        {Array.from({ length: starCount(review?.rating) }).map((_, i) => (
-          <StarIcon key={i} className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-        ))}
-      </div>
+      {stars > 0 ? (
+        <div className="mt-2 flex" aria-label={`${stars} out of 5 stars`} role="img">
+          {Array.from({ length: stars }).map((_, i) => (
+            <StarIcon key={i} className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+          ))}
+        </div>
+      ) : null}
       <p className={`mt-2 whitespace-pre-line text-[15px] leading-6 text-gray-800 ${clamp ? "line-clamp-4" : ""}`}>
         {review?.content}
       </p>

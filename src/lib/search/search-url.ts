@@ -37,6 +37,8 @@ export function formatSearchDate(d: Date | null | undefined): string {
   return d && !Number.isNaN(d.getTime()) ? format(d, "yyyy-MM-dd") : "";
 }
 
+const ANY_PRICE = [501, 83000];
+
 export function buildFilterUrl(input: FilterUrlInput): string {
   const p = new URLSearchParams();
   const set = (key: string, value: unknown) => {
@@ -57,8 +59,14 @@ export function buildFilterUrl(input: FilterUrlInput): string {
   set("children", input.children);
   set("infants", input.infants);
   set("propertyType", input.propertyType);
-  set("priceMin", input.priceMin);
-  set("priceMax", input.priceMax);
+  // The price slider's untouched full range (AuthContext's default) means any
+  // price: sent as a filter it hid every stay outside it. A chosen range goes
+  // as both ends (the API filters on price only when it gets both).
+  const anyPrice = Number(input.priceMin) <= ANY_PRICE[0] && Number(input.priceMax) >= ANY_PRICE[1];
+  if (!anyPrice) {
+    set("priceMin", input.priceMin);
+    set("priceMax", input.priceMax);
+  }
   // "Any type" is no filter at all (as a filter it would hide listings with no type set)
   set("placeType", input.placeType && input.placeType !== "Any type" ? input.placeType.replaceAll(" ", "_") : "");
   set("amenities", (input.amenities || []).map((x) => x.toLowerCase().replaceAll(" ", "_")).join(","));

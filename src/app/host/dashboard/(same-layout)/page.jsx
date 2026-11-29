@@ -258,10 +258,10 @@ export default function Dashboard() {
           pages; which totals to show here (a request per visit) is a product call. */}
       <nav aria-label="Hosting shortcuts" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { href: "/host/dashboard/bookings", icon: CalendarCheck, title: "Reservations", text: "See who's coming and answer requests" },
+          { href: "/host/dashboard/bookings", icon: CalendarCheck, title: "Bookings", text: "See who's coming and answer requests" },
           { href: "/host/dashboard/calendar", icon: Calendar, title: "Calendar", text: "Block nights and see your prices" },
           { href: "/host/dashboard/listings", icon: Home, title: "Listings", text: "Edit photos, prices and details" },
-          { href: "/host/dashboard/revenue", icon: IndianRupee, title: "Earnings", text: "Revenue and payouts" },
+          { href: "/host/dashboard/revenue", icon: IndianRupee, title: "Revenue", text: "Earnings and payouts" },
         ].map(({ href, icon: Icon, title, text }) => (
           <Link
             key={href}

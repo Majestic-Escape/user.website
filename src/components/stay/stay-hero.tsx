@@ -63,6 +63,14 @@ export function StayHero({
       embla.off("reInit", onSelect);
     };
   }, [embla]);
+  // browsers without :has() (Firefox before 121, old Android WebViews) hide the
+  // layout's phone header through this class instead (globals.css)
+  React.useEffect(() => {
+    if (typeof CSS !== "undefined" && CSS.supports?.("selector(:has(*))")) return;
+    const root = document.documentElement;
+    root.classList.add("stay-hero-on");
+    return () => root.classList.remove("stay-hero-on");
+  }, []);
   // the white bar shows once the photos are (almost) out of view
   const hero = React.useRef<HTMLDivElement>(null);
   const [past, setPast] = React.useState(false);

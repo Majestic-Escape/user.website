@@ -1,7 +1,8 @@
 "use client";
 
 // Top of the host dashboard and inbox (both layouts share it).
-// Phones: the breadcrumb only (their navigation is the bottom tab bar).
+// Phones: the page's name, with a Back arrow on pages below the tabs (Airbnb's
+// host app; it was a 19 px tall breadcrumb). Their navigation is the bottom tab bar.
 // md and up: Airbnb's hosting header, 64 px (the inbox sizes its panes from
 // it): logo · Home / Bookings / Listings / Messages · "Switch to travelling"
 // (lg+; it is in the menu below that) and the menu pill with the rest
@@ -11,12 +12,14 @@
 // ancestors are links, and ids in the URL show as "Details".
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
 import { UserDropdownMenu } from "@/components/host-dropdown-menu";
 import CountBadge, { countLabel } from "@/components/nav/count-badge";
 import { useUnreadCount } from "@/contexts/UnreadCountContext";
 import { useMessagingEnabled } from "@/lib/use-messaging-enabled";
 import { activeHref } from "@/lib/nav/active";
+import { canGoBackInApp } from "@/lib/nav/back";
 import { cn } from "@/lib/utils";
 import { HOST_INBOX, HOST_TABS } from "@/components/host/host-nav";
 
@@ -34,8 +37,33 @@ const LABELS = {
   kyc: "KYC",
 };
 
+const isId = (seg) => /^[a-f0-9]{24}$/i.test(seg);
 const label = (seg) =>
-  LABELS[seg] || (/^[a-f0-9]{24}$/i.test(seg) ? "Details" : (seg.charAt(0).toUpperCase() + seg.slice(1)).replace(/-/g, " "));
+  LABELS[seg] || (isId(seg) ? "Details" : (seg.charAt(0).toUpperCase() + seg.slice(1)).replace(/-/g, " "));
+
+function PhoneBar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const tab = [...HOST_TABS, { name: "Messages", href: HOST_INBOX }].find((t) => t.href === pathname);
+  const named = pathname.split("/").filter((seg) => seg && !isId(seg));
+  const title = tab ? tab.name : label(named[named.length - 1] || "dashboard");
+  return (
+    <header className="z-10 flex h-16 w-full shrink-0 items-center gap-1 border-b bg-white px-2 md:hidden">
+      {tab ? null : (
+        <button
+          type="button"
+          aria-label="Back"
+          // the previous page in the app, else the dashboard (opened from a link or a new tab)
+          onClick={() => (canGoBackInApp() ? router.back() : router.push("/host/dashboard"))}
+          className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-absoluteDark transition-colors active:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+        >
+          <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+        </button>
+      )}
+      <p className={cn("truncate text-base font-semibold text-absoluteDark", tab && "px-2")}>{title}</p>
+    </header>
+  );
+}
 
 export function Crumbs() {
   const pathname = usePathname();
@@ -129,9 +157,7 @@ function HostHeader() {
 export default function HostTopBar() {
   return (
     <>
-      <header className="z-10 flex h-16 w-full shrink-0 items-center border-b bg-white px-4 md:hidden">
-        <Crumbs />
-      </header>
+      <PhoneBar />
       <HostHeader />
     </>
   );

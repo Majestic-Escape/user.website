@@ -21,7 +21,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
-import { safeReturnPath, takeReturnPath } from "@/lib/auth-return";
+import { finishSignIn, safeReturnPath, takeReturnPath } from "@/lib/auth-return";
 import { SignedInRedirecting, useSignedInRedirect } from "@/hooks/use-signed-in-redirect";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -205,7 +205,7 @@ export default function LoginForm() {
       // was on, else home. Only same-origin, non-auth paths are followed.
       const target = takeReturnPath(safeReturnPath(returnUrl) ?? "/");
       setTimeout(() => {
-        router.push(target);
+        finishSignIn(router, target);
       }, 800);
       // router.push("/stays");
     } catch (error) {
@@ -317,7 +317,7 @@ export default function LoginForm() {
 
         <TextReveal>
           <h2 className="text-xl font-bricolage md:text-2xl font-semibold text-absoluteDark mb-2">
-            Sign in to your account
+            Log in to your account
           </h2>
         </TextReveal>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ReservationCards } from "@/components/host/reservation-cards";
+import { ReservationCards, StatusPill } from "@/components/host/reservation-cards";
 import React, { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -61,10 +61,13 @@ const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 const reservations = [];
 
 export default function ReservationsPage() {
+  // Upcoming by default (Airbnb's Reservations opens on Upcoming): the old
+  // next-30-days window hid later bookings behind a "try changing date" note.
   const [date, setDate] = useState({
     from: new Date(),
-    to: addMonths(new Date(), 1),
+    to: addMonths(new Date(), 12),
   });
+  const [preset, setPreset] = useState("12m");
   const printRef = useRef(null);
   const [invoiceData, setInvoiceData] = useState();
   const [showInvoice, setShowInvoice] = useState(false);
@@ -84,6 +87,9 @@ export default function ReservationsPage() {
         break;
       case "1m":
         setDate({ from: today, to: addDays(today, 30) });
+        break;
+      case "12m":
+        setDate({ from: today, to: addMonths(today, 12) });
         break;
       case "3m":
         setDate({ from: subMonths(today, 3), to: today });
@@ -727,14 +733,22 @@ export default function ReservationsPage() {
         />
         <div className="flex flex-col md:flex-row md:items-center gap-x-4 w-full ">
           <div className="w-full pb-6 md:pb-0">
-            <Select className="bg-white" onValueChange={handleDateRangeChange}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select date range" />
+            <Select
+              className="bg-white"
+              value={preset}
+              onValueChange={(v) => {
+                setPreset(v);
+                handleDateRangeChange(v);
+              }}
+            >
+              <SelectTrigger className="h-[44px] w-full" aria-label="Dates">
+                <SelectValue placeholder="Custom dates" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="1d">Today</SelectItem>
                 <SelectItem value="1w">Next 7 days</SelectItem>
                 <SelectItem value="1m">Next 30 days</SelectItem>
+                <SelectItem value="12m">Next 12 months</SelectItem>
                 <SelectItem value="3m">Last 3 months</SelectItem>
                 <SelectItem value="6m">Last 6 months</SelectItem>
               </SelectContent>
@@ -747,7 +761,7 @@ export default function ReservationsPage() {
                   id="date"
                   variant={"outline"}
                   className={cn(
-                    "w-full justify-start text-left font-normal",
+                    "h-[44px] w-full justify-start text-left font-normal",
                     !date && "text-muted-foreground"
                   )}
                 >
@@ -787,8 +801,9 @@ export default function ReservationsPage() {
                       toast.error("Select two dates for date range");
                     }
 
-                    // Normal value
+                    // Normal value (no longer one of the presets)
                     setDate(range);
+                    setPreset("");
                   }}
                   numberOfMonths={2}
                 />
@@ -805,15 +820,15 @@ export default function ReservationsPage() {
           </Label>
           <Input
             id="search"
-            className="bg-white "
-            placeholder="Search by guest name or property..."
+            className="h-[44px] bg-white"
+            placeholder="Search guest or listing"
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
           />
         </div>
         <div className="mt-6 md:mt-0">
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-full md:w-[max(180px,12rem)] md:max-w-[calc(100vw-2rem)]">
+            <SelectTrigger className="h-[44px] w-full md:w-[max(180px,12rem)] md:max-w-[calc(100vw-2rem)]" aria-label="Status">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -828,10 +843,8 @@ export default function ReservationsPage() {
           </Select>
         </div>
       </div>
-      <div className="pl-2 text-gray-500 text-xs font-medium-500">
-        <>Note: If booking isn't visible try changing date from calendar</>
-      </div>
-      <div className="hidden md:block">
+      <p className="mb-3 text-sm text-gray-600">Showing bookings that check in between these dates.</p>
+      <div className="hidden lg:block">
       <Table className="w-full">
         <TableHeader>
           <TableRow>
@@ -872,19 +885,7 @@ export default function ReservationsPage() {
                 })}
               </TableCell>
               <TableCell>
-                <Badge
-                  variant={
-                    booking.status === "pending"
-                      ? "outline"
-                      : booking.status === "confirmed"
-                      ? "default"
-                      : booking.status === "cancelled"
-                      ? "destructive"
-                      : "secondary"
-                  }
-                >
-                  {booking?.status}
-                </Badge>
+                <StatusPill status={booking?.status} />
               </TableCell>
               <TableCell>
                 {renderActions(booking)}

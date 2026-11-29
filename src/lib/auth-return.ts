@@ -10,9 +10,11 @@
 // Only same-origin paths are ever followed: an attacker cannot use
 // /login?returnUrl=https://evil.example to bounce a signed-in user off-site.
 import type { useRouter } from "next/navigation";
+import { navDepth, stepsBackTo } from "@/lib/nav/back";
 
 const RETURN_KEY = "me:returnTo";
 const ACTION_KEY = "me:pendingAction";
+const FROM_KEY = "me:loginFrom"; // the page (and its history depth) sign-in started on
 const MAX_LENGTH = 2000;
 // Never "return" to an auth page: that would loop.
 const AUTH_PAGES = ["/login", "/login-options", "/register", "/host/login", "/host/register"];
@@ -72,6 +74,7 @@ export function loginHref(returnTo?: string, action?: { name: string; payload?: 
     return "/login";
   }
   store(RETURN_KEY, target);
+  store(FROM_KEY, JSON.stringify({ path: currentPath(), depth: navDepth(), at: Date.now() }));
   if (action) {
     const pending: PendingAction = { name: action.name, path: target.split(/[?#]/)[0], payload: action.payload, at: Date.now() };
     store(ACTION_KEY, JSON.stringify(pending));
@@ -125,6 +128,23 @@ export function takeReturnPath(fallback = "/"): string {
   return target;
 }
 
+// Leaves the sign-in pages for `target`. When they sit directly on top of that
+// page in this tab (Log in tapped there, maybe via Sign up), it steps back to
+// it, like closing Airbnb's sign-in sheet, so Back afterwards leaves the page
+// instead of reopening /login. Otherwise the sign-in entry is replaced.
+export function finishSignIn(router: Router, target: string) {
+  let steps = 0;
+  try {
+    const from = JSON.parse(read(FROM_KEY) || "null");
+    if (from && safeReturnPath(from.path) === target && Date.now() - from.at < 30 * 60 * 1000) steps = stepsBackTo(from.depth);
+  } catch {
+    steps = 0;
+  }
+  store(FROM_KEY, null);
+  if (steps) window.history.go(-steps);
+  else router.replace(target);
+}
+
 // The pending action for this page, if any — removed on read so it replays
 // exactly once. Actions older than 30 minutes are dropped.
 export function takePendingAction(name: string, pathname: string): PendingAction | null {
@@ -159,4 +179,5 @@ export function checkoutPathFor(propertyId: string | undefined, query: Record<st
 export function clearReturnState() {
   store(RETURN_KEY, null);
   store(ACTION_KEY, null);
+  store(FROM_KEY, null);
 }

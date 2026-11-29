@@ -52,12 +52,13 @@ const FooterColumn = ({ data }) => (
     <h3 className="text-base font-bricolage font-semibold text-graphite mb-4">
       {data.title}
     </h3>
-    <nav aria-label={data.title} className="flex flex-col items-start space-y-2">
+    {/* phones: 36 px rows (the links were 23 px tall); desktop keeps the tight list */}
+    <nav aria-label={data.title} className="flex flex-col items-start md:space-y-2">
       {data.links.map((link, index) => (
         <Link
           key={index}
           href={link.href}
-          className="inline-flex items-center rounded-md py-0.5 text-sm text-stone transition-colors [@media(hover:hover)]:hover:text-absoluteDark [@media(hover:hover)]:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+          className="inline-flex min-h-[36px] items-center rounded-md text-sm text-stone md:min-h-0 md:py-0.5 transition-colors [@media(hover:hover)]:hover:text-absoluteDark [@media(hover:hover)]:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
         >
           {link.label}
         </Link>

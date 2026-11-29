@@ -1,5 +1,6 @@
 import { Key, User, Users, UsersRound, UserRound } from "lucide-react";
 import Link from "next/link";
+import { formatTime12h } from "@/lib/format";
 
 export default function PropertyDescription({ description, property }) {
   function prettify(str) {
@@ -49,9 +50,6 @@ export default function PropertyDescription({ description, property }) {
   const matchedAmenities = allAmenities.filter((amenity) =>
     property?.occupancy?.includes(amenity.id)
   );
-  const changeTime = (num) => {
-    return `${Number(num) - 12} p.m.`;
-  };
   return (
     <>
       <div className="border-b pb-6 mb-6">
@@ -107,16 +105,16 @@ export default function PropertyDescription({ description, property }) {
         </button>
       </div>
       )}
-      {/* <390px the two columns were ~123px wide, one or two words per line */}
-      <div className="grid grid-cols-1 gap-x-4 [@media(min-width:390px)]:grid-cols-2">
+      {/* stacked on phones (Airbnb's policy rows); side by side they were cramped even at 390px */}
+      <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
         <div className="border-b pb-6 mb-6">
-          <h2 className="text-xl font-medium mb-6">Cancellation Policy</h2>
+          <h2 className="text-xl font-medium mb-6">Cancellation policy</h2>
           <div className="text-gray-800 mb-4">
             {Object.entries(property?.cancellationType ?? {}).map(([key, value]) =>
               value == true ? (
                 <div key={key} className="">
                   {" "}
-                  This property has {key} level cancellation policy.
+                  This stay has a {key} cancellation policy.
                 </div>
               ) : null
             )}
@@ -145,23 +143,13 @@ export default function PropertyDescription({ description, property }) {
         </div>
         <div className="border-b pb-6 mb-6">
           <h2 className="text-xl font-medium mb-6">Things to know</h2>
-          <div className="text-gray-800 mb-4">
-            <div className="">
-              {" "}
-              The check in time is{" "}
-              {property?.checkinTime
-                ? property?.checkinTime > 12
-                  ? changeTime(property?.checkinTime)
-                  : `${property?.checkinTime} a.m.`
-                : "TBD"}{" "}
-              and the check out time is{" "}
-              {property?.checkoutTime
-                ? property?.checkoutTime > 12
-                  ? changeTime(property?.checkoutTime)
-                  : `${property?.checkoutTime} a.m.`
-                : "TBD"}
-              .
-            </div>
+          {/* hours are stored "0".."23"; the old text said "12 a.m." for noon and ended "a.m.." */}
+          <div className="text-gray-800 mb-4 space-y-1">
+            {formatTime12h(property?.checkinTime, "") ? <p>Check-in after {formatTime12h(property?.checkinTime)}</p> : null}
+            {formatTime12h(property?.checkoutTime, "") ? <p>Checkout before {formatTime12h(property?.checkoutTime)}</p> : null}
+            {!formatTime12h(property?.checkinTime, "") && !formatTime12h(property?.checkoutTime, "") ? (
+              <p>Check-in and checkout times are to be confirmed.</p>
+            ) : null}
           </div>
           {/* <Link href={"/cancellation-policy"} className="underline">
             Learn more

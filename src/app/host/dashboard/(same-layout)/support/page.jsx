@@ -49,7 +49,7 @@ export default function SupportPage() {
               href="https://wa.me/+918369995283" 
               className="bg-primaryGreen text-sm hover:to-brightGreen px-3 w-full rounded-3xl text-white py-2"
               >
-                Chat on whatsapp
+                Chat on WhatsApp
               </Link>
             
             </CardContent>

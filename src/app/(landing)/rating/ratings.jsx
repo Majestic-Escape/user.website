@@ -13,6 +13,24 @@ import { readStoredToken } from "@/lib/session";
 import Link from "next/link";
 import LoginLink from "@/components/login-link";
 import { contactInfoErrorFrom, contactInfoErrorFromResponse } from "@/lib/contactInfoError";
+
+// Every "can't review this now" state, always with a way on (they were bare
+// lines of text with nothing to tap).
+const actionCls =
+  "mt-6 inline-flex min-h-[44px] items-center rounded-full bg-primaryGreen px-6 text-sm font-medium text-white transition hover:bg-brightGreen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2";
+function Notice({ title, children, action }) {
+  return (
+    <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 pt-24 text-center font-poppins">
+      <h1 className="font-bricolage text-xl font-semibold text-absoluteDark">{title}</h1>
+      {children ? <p className="mt-2 max-w-sm text-sm text-gray-600">{children}</p> : null}
+      {action ?? (
+        <Link href="/manage-bookings" className={actionCls}>
+          Go to Trips
+        </Link>
+      )}
+    </div>
+  );
+}
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 export default function Ratings() {
@@ -215,54 +233,44 @@ export default function Ratings() {
   }
   if (isBookingError) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24 text-center px-4">
-        We couldn't load this booking. Please refresh, or open the link from
-        your email again.
-      </div>
+      <Notice title="We couldn't load this booking">
+        Please refresh, or open the link from your email again.
+      </Notice>
     );
   }
   const dat = new Date().toLocaleDateString();
   if (!isAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-        You are not authorized to access this page. &nbsp;{" "}
-        <LoginLink>
-          <u>
-            <b>Click Here</b>
-          </u>
-        </LoginLink>
-        &nbsp; to log in now to access.
-      </div>
+      <Notice title="Log in to leave a review" action={<LoginLink className={actionCls}>Log in</LoginLink>}>
+        Reviews are written from the account that booked the stay.
+      </Notice>
     );
   }
 
   if (!bookingId && !emailToken) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-        Use valid url link. &nbsp;{" "}
-      </div>
+      <Notice title="This review link isn't complete">
+        Open the review link from your email again, or find the stay in Trips.
+      </Notice>
     );
   }
   if (reviewed) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-        You have already submitted a review for this booking. &nbsp;{" "}
-      </div>
+      <Notice title="You've already reviewed this stay">Thanks for sharing how it went.</Notice>
     );
   }
   if (today < checkoutDate) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-        You can review only after checkout. &nbsp;{" "}
-      </div>
+      <Notice title="You can review after checkout">Come back once your stay has ended.</Notice>
     );
   }
-  if (today < checkoutDate && differenceInDays >= 14) {
+  // was `today < checkoutDate && …`, which the line above already returned for: never shown.
+  // Same window as Trips' Review button (14 days after checkout).
+  if (differenceInDays > 14) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-poppins pt-24">
-        Your review date has expired. The review remains open only for the next
-        14 days from check out date. &nbsp;{" "}
-      </div>
+      <Notice title="The review window has closed">
+        Reviews stay open for 14 days after checkout.
+      </Notice>
     );
   }
 

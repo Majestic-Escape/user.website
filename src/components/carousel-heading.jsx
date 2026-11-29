@@ -2,7 +2,6 @@
 
 
 import { Card, CardContent } from "@/components/ui/card"
-import Autoplay from "embla-carousel-autoplay"
 import {
   Carousel,
   CarouselContent,
@@ -12,15 +11,11 @@ import {
 } from "@/components/ui/carousel"
 import Image from "next/image"
 
+// No auto-slide: on some builds its animation loop froze the tab when leaving
+// /login or /register on desktop (Embla's fixed-step loop); the panel is decorative.
 export function CarouselSpacing() {
   return (
-    <Carousel 
-     plugins={[
-        Autoplay({
-          delay: 2000,
-        }),
-      ]}
-      className="w-full ">
+    <Carousel className="w-full ">
       <CarouselContent className="-ml-1">
         {Array.from({ length: 7 }).map((_, index) => (
           <CarouselItem key={index} className={`pl-1 md:basis-1/2 lg:basis-1/3 py-6 px-6 ${index%2==0 ? "rotate-12":"-rotate-12"} `}>

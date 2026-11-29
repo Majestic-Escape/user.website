@@ -1,6 +1,6 @@
 "use client";
 
-import { ReservationCards } from "@/components/host/reservation-cards";
+import { ReservationCards, StatusPill } from "@/components/host/reservation-cards";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -471,7 +471,7 @@ export default function ReservationsPage() {
         </Select> */}
       </div>
 
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
       <Table className="w-full">
         <TableHeader>
           <TableRow>
@@ -512,19 +512,7 @@ export default function ReservationsPage() {
                 })}
               </TableCell>
               <TableCell>
-                <Badge
-                  variant={
-                    booking.status === "pending"
-                      ? "outline"
-                      : booking.status === "confirmed"
-                      ? "default"
-                      : booking.status === "cancelled"
-                      ? "destructive"
-                      : "secondary"
-                  }
-                >
-                  {booking?.status}
-                </Badge>
+                <StatusPill status={booking?.status} />
               </TableCell>
               <TableCell>
                 {renderActions(booking)}
