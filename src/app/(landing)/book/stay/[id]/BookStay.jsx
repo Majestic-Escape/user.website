@@ -1394,7 +1394,8 @@ function BookPageContent() {
               <span className="tabular-nums">{money(totals.subtotal)}</span>
             </div>
             <div className="flex justify-between gap-4">
-              <span>Taxes</span>
+              {/* service fee + GST; "Price breakdown" lists them apart */}
+              <span>Taxes and fees</span>
               <span className="tabular-nums">{money(totals.taxes)}</span>
             </div>
           </div>

@@ -176,6 +176,25 @@ check("range text (en-IN, like Airbnb)", () => {
   assert.equal(D.nightsText(3), "3 nights");
 });
 
+check("card photo dots: at most 5, a window that follows the current photo", () => {
+  const { dotWindow } = load(join(root, "src/lib/ui/dot-window.ts"));
+  assert.deepEqual(dotWindow(0, 0), []);
+  assert.deepEqual(dotWindow(1, 0), [0]);
+  assert.deepEqual(dotWindow(3, 2), [0, 1, 2]);
+  assert.deepEqual(dotWindow(14, 0), [0, 1, 2, 3, 4]);
+  assert.deepEqual(dotWindow(14, 6), [4, 5, 6, 7, 8]);
+  assert.deepEqual(dotWindow(14, 13), [9, 10, 11, 12, 13]);
+  assert.deepEqual(dotWindow(14, 40), [9, 10, 11, 12, 13]); // stale index after the photos changed
+});
+
+check("guest age hints say what checkout's guest form accepts (adults 18+, children 3-17)", () => {
+  const { GUEST_ROWS } = load(join(root, "src/lib/search/search-state.ts"));
+  assert.deepEqual(
+    GUEST_ROWS.map((r) => [r.key, r.hint]),
+    [["adults", "Age 18+"], ["children", "Ages 3–17"], ["infants", "Under 3"]],
+  );
+});
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exit(1);

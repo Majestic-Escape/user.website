@@ -7,13 +7,10 @@
 import { Stepper } from "@/components/search/guest-counter";
 import { cn } from "@/lib/utils";
 import { guestLimit, MAX_INFANTS, type BookingGuestKey, type BookingGuests } from "@/lib/booking/guests";
+import { GUEST_ROWS } from "@/lib/search/search-state";
 
-
-const ROWS: { key: BookingGuestKey; label: string; hint: string }[] = [
-  { key: "adults", label: "Adults", hint: "Age 18+" },
-  { key: "children", label: "Children", hint: "Ages 2–12" },
-  { key: "infants", label: "Infants", hint: "Under 2" },
-];
+// same labels and age hints as the search's guest picker
+const ROWS: readonly { key: BookingGuestKey; label: string; hint: string }[] = GUEST_ROWS;
 
 
 export default function GuestSteppers({
