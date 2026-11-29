@@ -16,6 +16,7 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { useRouter } from "next/navigation";
+import { takeReturnPath } from "@/lib/auth-return";
 import { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -48,7 +49,8 @@ export default function RegisterPage() {
 
   const router = useRouter();
   // Already signed in: on to where a sign-up would go.
-  const alreadySignedIn = useSignedInRedirect(() => "/stays"); // the form itself goes to /stays
+  // already signed in: where the guest was going, else /stays (same as the form's own success)
+  const alreadySignedIn = useSignedInRedirect(() => takeReturnPath("/stays"));
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -210,7 +212,8 @@ export default function RegisterPage() {
       localStorage.setItem("userId", JSON.stringify(data.userId));
       login({ email: formData.email });
       toast.success("Registration successful! Welcome aboard.");
-      router.push("/stays");
+      // back to what the guest was doing (checkout, a stay, Trips...), like log in does; it always went to /stays
+      router.push(takeReturnPath("/stays"));
     } catch (error) {
       console.error("Network error while verifying OTP:", error);
       toast.error("Network error. Please check your internet connection.");
