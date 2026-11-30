@@ -403,7 +403,8 @@ export default function HostProfile({ propertyData }) {
                 {/* Only show Message host button if not own listing */}
                 {!isOwnListing && messagingOn && (
                   <Button
-                    className="min-h-[44px] w-full bg-primaryGreen hover:bg-brightGreen font-normal text-white rounded-lg text-sm"
+                    // msg-only: hidden at once while a stored "messaging off" is waiting for the lookup
+                    className="msg-only min-h-[44px] w-full bg-primaryGreen hover:bg-brightGreen font-normal text-white rounded-lg text-sm"
                     onClick={messageHost}
                   >
                     <MessageCircle className="w-4 h-4 mr-2" />

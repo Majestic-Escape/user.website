@@ -37,7 +37,7 @@ const Layout = ({ children }) => {
   }, []);
 
   if (isPublic) {
-    return <main className="font-poppins">{children}</main>;
+    return <div className="font-poppins">{children}</div>;
   }
 
   if (loading) {
@@ -53,7 +53,7 @@ const Layout = ({ children }) => {
     );
   }
 
-  return <main className="font-poppins">{children}</main>;
+  return <div className="font-poppins">{children}</div>;
 };
 
 export default Layout;

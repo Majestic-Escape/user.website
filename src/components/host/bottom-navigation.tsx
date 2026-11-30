@@ -21,7 +21,9 @@ export default function HostBottomNavigation() {
 
   return (
     // production's host bar: 4.5rem tall, medium-weight labels
-    <BottomTabBar label="Host" columns={tabs.length} listClassName="h-[4.5rem]">
+    // auto columns (no `columns`): a Messages tab hidden by <html data-msg="off"> before
+    // hydration then takes no slot either (globals.css .msg-only)
+    <BottomTabBar label="Host" listClassName="h-[4.5rem]">
       {tabs.map((item) => (
         <BottomTabItem
           key={item.name}
@@ -31,6 +33,7 @@ export default function HostBottomNavigation() {
           active={active === item.href}
           count={item.href === HOST_INBOX ? unreadCount : 0}
           labelClassName="font-medium"
+          className={item.href === HOST_INBOX ? "msg-only" : undefined}
         />
       ))}
     </BottomTabBar>

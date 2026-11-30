@@ -5,6 +5,7 @@ import { ReactNode } from "react";
 import { Providers } from "@/components/providers";
 import { ChromeAutoHide } from "@/components/chrome-auto-hide";
 import { NavDepth } from "@/lib/nav/back";
+import { NavFeedback } from "@/components/nav/nav-feedback";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { UnreadCountProvider } from "@/contexts/UnreadCountContext";
 import { SiteSectionsProvider } from "@/contexts/SiteSectionsContext";
@@ -118,8 +119,9 @@ export const viewport = {
 // a cached "messaging off" (data-msg), so the server HTML paints the right
 // header / tab bar at once instead of grey placeholders until hydration.
 // Cosmetic only: the API still authorises every request. Mirrors AuthContext's
-// "user" check and lib/use-messaging-enabled.js (key + 5 min max age).
-const CHROME_STATE = `(function(){var d=document.documentElement;try{var u=JSON.parse(localStorage.getItem("user")||"null");if(u&&typeof u==="object"&&!Array.isArray(u)&&typeof u.email==="string")d.setAttribute("data-auth","in")}catch(e){}try{var m=JSON.parse(sessionStorage.getItem("me:messaging-enabled")||"null");if(m&&m.v===false&&typeof m.t==="number"&&Date.now()-m.t<3e5)d.setAttribute("data-msg","off")}catch(e){}})()`;
+// "user" check and lib/use-messaging-enabled.js (key in localStorage, then the older
+// sessionStorage copy; a week as the max age of the hint, 6048e5 ms).
+const CHROME_STATE = `(function(){var d=document.documentElement;try{var u=JSON.parse(localStorage.getItem("user")||"null");if(u&&typeof u==="object"&&!Array.isArray(u)&&typeof u.email==="string")d.setAttribute("data-auth","in")}catch(e){}try{var m=JSON.parse(localStorage.getItem("me:messaging-enabled")||sessionStorage.getItem("me:messaging-enabled")||"null");if(m&&m.v===false&&typeof m.t==="number"&&Date.now()-m.t<6048e5)d.setAttribute("data-msg","off")}catch(e){}})()`;
 
 interface RootLayoutProps {
   children: ReactNode;
@@ -151,6 +153,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         </SiteSectionsProvider>
         <ChromeAutoHide />
         <NavDepth />
+        <NavFeedback />
         <Toaster position="top-center" closeButton richColors />
         {EXPLICIT_WIDGET_URL ? (
           <Script src={EXPLICIT_WIDGET_URL} strategy="lazyOnload" />

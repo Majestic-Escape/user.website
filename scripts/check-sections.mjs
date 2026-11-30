@@ -243,14 +243,15 @@ await check("sign-in / sign-up pages send an already signed-in visitor on (decid
   const hook = read("src/hooks/use-signed-in-redirect.tsx");
   assert.match(hook, /if \(authReady && signedInAtLoad === null\) setSignedInAtLoad\(!!user && !!readStoredToken\(\)\);/, "decided once, at load");
   assert.match(hook, /runVerificationOnce\("check-token"/, "shares AuthContext's check");
-  assert.match(hook, /if \(isRecentlyVerified\(token\)\) router\.replace\(destination\(\)\);\n\s*else setSignedInAtLoad\(false\);/, "confirmed -> on, otherwise the form");
+  // replaceTo (lib/nav/back): the redirect is not a Back step (7f724e8)
+  assert.match(hook, /if \(isRecentlyVerified\(token\)\) replaceTo\(router, destination\(\)\);\r?\n\s*else setSignedInAtLoad\(false\);/, "confirmed -> on, otherwise the form");
   assert.match(hook, /await Promise\.race\(\[[\s\S]*?new Promise\(\(resolve\) => setTimeout\(resolve, VERIFY_WAIT_MS\)\),\n\s*\]\);/, "the wait is capped");
   assert.match(hook, /const VERIFY_WAIT_MS = 8000;/);
   const lo = read("src/app/(landing)/login-options/page.jsx");
   assert.match(lo, /<SignedInRedirectGate fallback="\/">[\s\S]*<\/SignedInRedirectGate>/, "login-options (phone tab bar Login) is gated too");
   for (const [file, dest] of [
     ["src/app/login/components/login-form.jsx", 'takeReturnPath(safeReturnPath(returnUrl) ?? "/")'],
-    ["src/components/register-form.jsx", '"/stays"'],
+    ["src/components/register-form.jsx", 'takeReturnPath("/stays")'],
     ["src/app/host/register/components/register-form.jsx", '"/host/dashboard"'],
   ]) {
     const src = read(file);
