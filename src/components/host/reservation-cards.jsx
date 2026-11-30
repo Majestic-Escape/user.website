@@ -6,9 +6,10 @@ import Link from "next/link";
 import { counterpartName } from "@/lib/displayName";
 import { formatDate } from "@/lib/format";
 
-// "" for a missing or invalid date (never "Invalid Date")
+// "" for a missing or invalid date (never "Invalid Date"). Stay dates are UTC
+// midnights: shown as that calendar day in every time zone.
 const day = (v, withYear) =>
-  formatDate(v, withYear ? { month: "short", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" }, "", "en-US");
+  formatDate(v, withYear ? { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" }, "", "en-US");
 
 // One look for a booking's status everywhere (the listings table and guests' Trips use these tints too)
 const TINT = { confirmed: "bg-green-100 text-green-800", pending: "bg-yellow-100 text-yellow-800", cancelled: "bg-red-100 text-red-800", rejected: "bg-gray-100 text-gray-700" };

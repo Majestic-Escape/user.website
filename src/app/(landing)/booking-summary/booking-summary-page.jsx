@@ -78,12 +78,20 @@ async function fetchBooking(bookingId) {
 // for every booking, confirmed and cancelled ones included.
 function headline(live, instantParam, host) {
   const hostName = host || "Your host";
+  // what actually happened to the money (the server reports it)
+  const r = live?.refund;
   const refund =
-    live?.paymentStatus === "refunded"
-      ? live?.refundAmount != null
-        ? `A refund of ${formatINR(live.refundAmount)} was issued to your original payment method.`
-        : "Your payment was refunded to your original payment method."
-      : null;
+    r?.status === "processed"
+      ? `We've refunded ${formatINR(r.amount)} to your original payment method.`
+      : r?.status === "pending"
+        ? `Your refund of ${formatINR(r.amount)} has been started. It usually reaches your account within 5 to 7 working days.`
+        : r?.status === "owed"
+          ? `You're owed a full refund of ${formatINR(r.amount)}. We're retrying it automatically and our team has been told.`
+          : live?.paymentStatus === "refunded"
+            ? live?.refundAmount != null
+              ? `A refund of ${formatINR(live.refundAmount)} was issued to your original payment method.`
+              : "Your payment was refunded to your original payment method."
+            : null;
   if (live) {
     if (live.needsAttention) {
       return {
@@ -103,11 +111,19 @@ function headline(live, instantParam, host) {
       return {
         tone: "pending",
         title: "Booking request sent",
-        text: `${hostName} needs to accept your request. We'll email you as soon as they reply. If they decline, you get a full refund.`,
+        text: `${hostName} needs to accept your request. We'll email you as soon as they reply. If they decline or don't reply within 24 hours, you get a full refund. You can also withdraw it from My bookings until they accept.`,
       };
     }
     if (live.status === "cancelled") {
-      return { tone: "closed", title: "This booking was cancelled", text: refund || "This stay won't go ahead." };
+      const title =
+        live.closedReason === "request_withdrawn"
+          ? "You withdrew this request"
+          : live.closedReason === "request_expired"
+            ? `${hostName} didn't reply in time, so this request expired`
+            : live.closedReason === "hold_expired"
+              ? "This booking expired before your payment came through"
+              : "This booking was cancelled";
+      return { tone: "closed", title, text: refund || "This stay won't go ahead." };
     }
     if (live.status === "rejected") {
       return { tone: "closed", title: `${hostName} declined this request`, text: refund || "This stay won't go ahead." };
@@ -120,7 +136,7 @@ function headline(live, instantParam, host) {
     return {
       tone: "pending",
       title: "Booking request sent",
-      text: `${hostName} needs to accept your request. We'll email you as soon as they reply. If they decline, you get a full refund.`,
+      text: `${hostName} needs to accept your request. We'll email you as soon as they reply. If they decline or don't reply within 24 hours, you get a full refund. You can also withdraw it from My bookings until they accept.`,
     };
   }
   return { tone: "neutral", title: "Your booking", text: null };

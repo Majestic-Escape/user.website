@@ -52,7 +52,20 @@ export default function CancellationPolicy() {
                     </dt>
                     <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
                       At no point will the booking be eligible for
-                      cancellation.The reservation is non-refundable.
+                      cancellation. The reservation is non-refundable.
+                    </dd>
+                  </div>
+                  <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                    <dt className="text-sm font-medium text-gray-500">
+                      Booking Requests
+                    </dt>
+                    <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                      Some stays need the host&apos;s approval. You pay when you
+                      send the request. If the host declines it, or doesn&apos;t
+                      reply within 24 hours, the request ends and you get a full
+                      refund. You can withdraw a request at any time before the
+                      host accepts it, also for a full refund. Check-in means the
+                      stay&apos;s check-in time on the check-in date, India time.
                     </dd>
                   </div>
                   {/* <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">

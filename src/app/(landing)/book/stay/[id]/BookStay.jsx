@@ -1076,6 +1076,21 @@ function BookPageContent() {
             });
             setSummaryRoute(true);
             window.scrollTo(0, 0);
+            if (verify?.lateCapture) {
+              // The money can't go to a live booking (it closed, or the time to
+              // pay ran out, before the payment came through; or it's a second
+              // payment): it is refunded in full. Never confirmed from here.
+              const amount = verify?.refund?.amount ? formatINR(verify.refund.amount) : "your payment";
+              toast(
+                verify?.lateCaptureKind === "extra"
+                  ? `We received an extra payment for this booking. Your booking isn't affected, and ${amount} is being refunded in full. We've emailed you the details.`
+                  : `This booking had already closed before your payment came through, so it can't go ahead. ${amount} is being refunded in full. We've emailed you the details.`,
+                { duration: 12000 },
+              );
+              summaryParams.set("instant", "false");
+              router.push(`/booking-summary?${summaryParams.toString()}`);
+              return;
+            }
             if (verify?.booking?.needsAttention) {
               // The server recorded the payment but could not honour the
               // booking as-is (e.g. the dates were taken while the gateway
@@ -1088,14 +1103,14 @@ function BookPageContent() {
               return;
             }
             let update;
-            if (property.bookingType.manual) {
+            if (property?.bookingType?.manual) {
               if (process.env.NEXT_PUBLIC_ENV === "dev") {
                 console.log("not selected");
               }
               update = await updateBookingStatus(
                 booking?.data?._id,
                 // hostEmail,
-                property.bookingType.manual,
+                property?.bookingType?.manual,
                 verify?.data?._id,
               );
 
@@ -1122,7 +1137,7 @@ function BookPageContent() {
               update = await updateBookingStatus(
                 booking?.data?._id,
                 // hostEmail,
-                property.bookingType.manual,
+                property?.bookingType?.manual,
                 verify?.data?._id,
               );
               // await createPayout(
@@ -1678,7 +1693,7 @@ function BookPageContent() {
               {property.bookingType?.manual ? (
                 <>
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-stone" aria-hidden="true" />
-                  This booking requires host approval. If the host declines, you get a full refund.
+                  This booking requires host approval. If the host declines or doesn&apos;t reply within 24 hours, you get a full refund.
                 </>
               ) : (
                 <>

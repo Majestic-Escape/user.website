@@ -34,8 +34,37 @@ import { USER } from "@/lib/query-presets";
 import { queryKeys } from "@/lib/query-keys";
 import { readStoredToken } from "@/lib/session";
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-const moderate = Number(process.env.NEXT_PUBLIC_MODERATE_POLICY_DAYS ?? 7);
-const flexible = Number(process.env.NEXT_PUBLIC_FLEXIBLE_POLICY_DAYS ?? 24);
+
+// "9 Dec, 3:00 pm IST": deadlines are India time (the policy's clock).
+const istFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const istMoment = (iso?: string | null) => (iso ? `${istFormat.format(new Date(iso))} IST` : "");
+
+type RefundInfo = { status: "owed" | "pending" | "processed" | "dismissed"; amount: number; refundId?: string | null } | null | undefined;
+
+// A paid request the host hasn't answered yet.
+const isOpenRequest = (b?: { status?: string; paymentStatus?: string }) => b?.status === "pending" && b?.paymentStatus === "paid";
+
+// The short money line on a card.
+function refundLine(b: { refund?: RefundInfo; paymentStatus?: string; refundAmount?: number }): { text: string; tone: "ok" | "wait" } | null {
+  const r = b.refund;
+  if (r?.status === "processed") return { text: `Refunded ${formatINR(r.amount)}`, tone: "ok" };
+  if (r?.status === "pending") return { text: `Refund of ${formatINR(r.amount)} on its way`, tone: "ok" };
+  if (r?.status === "owed") return { text: `Refund of ${formatINR(r.amount)} due · we're retrying`, tone: "wait" };
+  if (r?.status === "dismissed") return { text: "Refund handled by our team", tone: "ok" };
+  if (b.paymentStatus === "refunded") return { text: `Refunded ${b.refundAmount != null ? formatINR(b.refundAmount) : ""}`.trim(), tone: "ok" };
+  return null;
+}
+
+// What happened to the money, in the guest's words (the server reports it).
+function refundSentence(refund: RefundInfo, paid: boolean): string {
+  if (!refund) return paid ? "No refund was due under this stay's cancellation policy." : "";
+  const amount = formatINR(refund.amount);
+  const ref = refund.refundId ? ` (refund ID ${refund.refundId})` : "";
+  if (refund.status === "processed") return `We've refunded ${amount} to your original payment method${ref}. Most banks show it within minutes; some take up to 5 to 7 working days.`;
+  if (refund.status === "pending") return `Your refund of ${amount} has been started${ref}. It usually reaches your account within 5 to 7 working days.`;
+  if (refund.status === "dismissed") return `Our team is handling your refund of ${amount} directly.`;
+  return `You're owed a full refund of ${amount}. We couldn't send it just yet, so we're retrying automatically and our team has been told.`;
+}
 
 interface FilterState {
   location: string;
@@ -74,6 +103,14 @@ interface Booking {
   nights?: number; // ✅ added
   paymentStatus?: "paid" | "unpaid" | "refunded";
   refundAmount?: number; // rupees, set once a refund went through
+  // How it closed (server): request_withdrawn | request_expired | hold_expired | guest_cancelled | ...
+  closedReason?: string | null;
+  // A request the host has not answered: it expires (full refund) at this time.
+  requestExpiresAt?: string | null;
+  // Last moment a cancellation is refunded in full (server, published policy); null = no refund.
+  refundableUntil?: string | null;
+  // Money owed back and where it stands (server: what actually happened).
+  refund?: { status: "owed" | "pending" | "processed" | "dismissed"; amount: number; refundId?: string | null } | null;
 }
 
 interface InvoiceData {
@@ -290,7 +327,12 @@ const ManageBookings: React.FC = () => {
     }
   }, [showInvoice]);
 
+  // The invoice must never show another booking's payment: cleared before each
+  // fetch, and an answer for a booking no longer on screen is dropped.
+  const paymentFor = useRef<string | null>(null);
   const getPayment = async (bookingId: string): Promise<void> => {
+    paymentFor.current = bookingId;
+    setPayment(undefined);
     const data = JSON.parse(localStorage.getItem("token") || "null");
     if (data) {
       try {
@@ -304,11 +346,11 @@ const ManageBookings: React.FC = () => {
             },
           },
         );
-        if (response.status != 200) {
+        if (response.status != 200 || paymentFor.current !== bookingId) {
           return;
         }
         const result = await response.json();
-
+        if (paymentFor.current !== bookingId) return;
         setPayment(result.data);
       } catch (err) {
         console.error(err);
@@ -350,7 +392,7 @@ const ManageBookings: React.FC = () => {
 
       const matchesLocation =
         !appliedFilters.location ||
-        booking?.propertyId?.address?.city
+        (booking?.propertyId?.address?.city ?? "")
           .toLowerCase()
           .includes(appliedFilters.location.toLowerCase());
 
@@ -451,6 +493,7 @@ const ManageBookings: React.FC = () => {
       const data = JSON.parse(localStorage.getItem("token") || "null");
 
       if (data) {
+        const withdrawing = isOpenRequest(booking);
         const response = await fetch(`${API_URL}/booking/user/terminate`, {
           method: "PATCH",
           headers: {
@@ -459,35 +502,24 @@ const ManageBookings: React.FC = () => {
           },
           body: JSON.stringify({
             bookingId: bookingId,
+            // what this screen showed: if the host accepted (or the request
+            // expired) meanwhile, the server says so instead of applying it
+            expectStatus: booking.status,
           }),
         });
         if (!response.ok) {
           const body = await response.json().catch(() => null);
-          // REFUND_FAILED: the gateway refused the refund (e.g. not enough
-          // balance on the merchant account). The server leaves the booking
-          // untouched and alerts the team, so say exactly that.
-          toast.error(
-            body?.code === "REFUND_FAILED"
-              ? "We couldn't cancel this booking because the refund didn't go through. Your booking is still active and nothing has changed. Our team has been alerted. Please try again later or email info@majesticescape.in."
-              : body?.message || "We couldn't cancel this booking. Please try again.",
-            { duration: 10000 },
-          );
-          // Closed or refunding elsewhere (another tab, the host, our team):
-          // the card is out of date, show what the server has now.
-          if (body?.code === "ALREADY_CLOSED" || body?.code === "REFUND_IN_PROGRESS") fetchData();
+          toast.error(body?.message || "We couldn't cancel this booking. Please try again.", { duration: 10000 });
+          // Changed elsewhere (the host, an expiry, another tab): show what the server has now.
+          if (body?.code === "ALREADY_CLOSED" || body?.code === "BOOKING_CHANGED") fetchData();
           return;
         }
         const result = await response.json().catch(() => null);
-        // Say what actually happened to the money: the server decides the
-        // refund (policy window), not this page.
-        toast.success(
-          result?.refunded
-            ? `Your booking has been cancelled and a refund of ${formatINR(result?.data?.refundAmount ?? booking.price)} is on its way to your original payment method. Most banks show it within minutes; some take 5–7 working days. We've emailed you the details.`
-            : booking.paymentStatus === "paid"
-              ? "Your booking has been cancelled. Under this stay's cancellation policy no refund was due. We've emailed you the details."
-              : "Your booking has been cancelled. We've emailed you the details.",
-          { duration: 8000 },
-        );
+        // Say what actually happened to the money (the server decides and
+        // reports it); an unreadable answer claims nothing about the money.
+        const done = withdrawing ? "Your request has been withdrawn." : "Your booking has been cancelled.";
+        const money = result ? refundSentence(result.refund, booking.paymentStatus === "paid") : "";
+        toast.success(`${done}${money ? ` ${money}` : ""} We've emailed you the details.`, { duration: 9000 });
         // Only after the 2xx: the list, this booking, and the listing's
         // availability calendar are all stale now.
         fetchData();
@@ -499,6 +531,8 @@ const ManageBookings: React.FC = () => {
             queryKey: queryKeys.checkDates(propertyId),
           });
         }
+      } else {
+        toast.error("Your session has ended. Please sign in again to cancel this booking.");
       }
     } catch (err) {
       console.error(err);
@@ -763,24 +797,23 @@ const ManageBookings: React.FC = () => {
     return diffHours >= 24;
   }
   function canShowCancelButton(booking: Booking): boolean {
-    if (booking?.status !== "confirmed" && booking?.status !== "pending")
-      return false;
-
-    if (!booking?.checkIn) return false;
-
-    if (booking?.cancellationPolicy?.toLowerCase() === "flexible") {
-      return canCancelFlexible(booking);
-    }
-    if (booking?.cancellationPolicy?.toLowerCase() === "moderate") {
-      return canCancelModerate(booking);
-    }
-    return false; // default → no cancellation
+    // a request the host hasn't accepted can always be withdrawn (full refund)
+    if (isOpenRequest(booking)) return true;
+    if (booking?.status !== "confirmed" || !booking?.checkIn) return false;
+    // The server's deadline (published policy) decides; the old local rule is
+    // only a fallback for an answer from a server that does not send it yet.
+    if (booking.refundableUntil !== undefined) return !!booking.refundableUntil && Date.now() <= new Date(booking.refundableUntil).getTime();
+    if (booking?.cancellationPolicy?.toLowerCase() === "flexible") return canCancelFlexible(booking);
+    if (booking?.cancellationPolicy?.toLowerCase() === "moderate") return canCancelModerate(booking);
+    return false; // strict: no cancellation
   }
 
-  // The published terms (cancellation-policy page, invoice), in the guest's
-  // words. The server decides the refund; the result toast reports it.
+  // What the guest gets if they go ahead, in their words. The server decides
+  // the refund; the result toast reports what actually happened.
   function cancellationTerms(booking: Booking): string | null {
     if (booking?.paymentStatus !== "paid") return null;
+    if (isOpenRequest(booking)) return `Your host hasn't accepted this request yet, so withdrawing it gets you a full refund of ${formatINR(booking.price)} to your original payment method.`;
+    if (booking.refundableUntil) return `Free cancellation until ${istMoment(booking.refundableUntil)}: you get a full refund of ${formatINR(booking.price)} to your original payment method.`;
     const policy = booking?.cancellationPolicy?.toLowerCase();
     if (policy === "flexible")
       return "This stay has a flexible policy: cancelling at least 24 hours before check-in gets you a full refund of " + formatINR(booking.price) + " to your original payment method.";
@@ -917,28 +950,40 @@ const ManageBookings: React.FC = () => {
             {appliedFilters.location && (
               <Badge variant="secondary" className="gap-1">
                 Location: {appliedFilters.location}
-                <X
-                  className="w-3 h-3 cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Remove location filter"
+                  className="-m-1 inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full p-1 hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
                   onClick={() => removeFilter("location")}
-                />
+                >
+                  <X className="w-3 h-3" aria-hidden="true" />
+                </button>
               </Badge>
             )}
             {appliedFilters.minPrice && (
               <Badge variant="secondary" className="gap-1">
                 Min Price: ₹{appliedFilters.minPrice}
-                <X
-                  className="w-3 h-3 cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Remove minimum price filter"
+                  className="-m-1 inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full p-1 hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
                   onClick={() => removeFilter("minPrice")}
-                />
+                >
+                  <X className="w-3 h-3" aria-hidden="true" />
+                </button>
               </Badge>
             )}
             {appliedFilters.maxPrice && (
               <Badge variant="secondary" className="gap-1">
                 Max Price: ₹{appliedFilters.maxPrice}
-                <X
-                  className="w-3 h-3 cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Remove maximum price filter"
+                  className="-m-1 inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full p-1 hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
                   onClick={() => removeFilter("maxPrice")}
-                />
+                >
+                  <X className="w-3 h-3" aria-hidden="true" />
+                </button>
               </Badge>
             )}
           </div>
@@ -1050,17 +1095,30 @@ const ManageBookings: React.FC = () => {
                   </dl>
 
                   <div>
-                    <StatusPill status={booking?.status} />
+                    <StatusPill
+                      status={
+                        booking?.closedReason === "request_withdrawn"
+                          ? "withdrawn"
+                          : booking?.closedReason === "request_expired" || booking?.closedReason === "hold_expired"
+                            ? "expired"
+                            : booking?.status
+                      }
+                    />
                   </div>
 
                   <div>
                     <div className="font-medium tabular-nums">
                       {formatINR(booking?.price)}
                     </div>
-                    {booking?.paymentStatus === "refunded" ? (
-                      <div className="mt-0.5 text-sm text-green-700 tabular-nums">
-                        Refunded{" "}
-                        {booking?.refundAmount != null ? formatINR(booking.refundAmount) : ""}
+                    {(() => {
+                      const line = refundLine(booking);
+                      return line ? (
+                        <div className={`mt-0.5 text-sm tabular-nums ${line.tone === "ok" ? "text-green-700" : "text-amber-700"}`}>{line.text}</div>
+                      ) : null;
+                    })()}
+                    {isOpenRequest(booking) && booking.requestExpiresAt ? (
+                      <div className="mt-0.5 text-sm text-gray-600">
+                        Host has until {istMoment(booking.requestExpiresAt)} to reply
                       </div>
                     ) : null}
                   </div>
@@ -1109,7 +1167,7 @@ const ManageBookings: React.FC = () => {
                             setCancelDialogOpen(true); // open the dialog
                           }}
                         >
-                          Cancel booking
+                          {isOpenRequest(booking) ? "Withdraw request" : "Cancel booking"}
                         </Button>
                         {/* One dialog for the selected card only: rendering it
                             inside every card stacked N identical open dialogs. */}
@@ -1117,17 +1175,17 @@ const ManageBookings: React.FC = () => {
                           <ConfirmCancelDialog
                             choice={"Cancel"}
                             tone="danger"
-                            title="Cancel this booking?"
+                            title={isOpenRequest(bookingToCancel) ? "Withdraw this request?" : "Cancel this booking?"}
                             description={
                               <div className="space-y-2">
                                 <p>
                                   <span className="font-medium text-absoluteDark">
-                                    {booking?.propertyId?.title || "This stay"}
+                                    {bookingToCancel?.propertyId?.title || "This stay"}
                                   </span>
                                   {" · "}
-                                  {stayDate(booking?.checkIn)} – {stayDate(booking?.checkOut)}
+                                  {stayDate(bookingToCancel?.checkIn)} – {stayDate(bookingToCancel?.checkOut)}
                                 </p>
-                                {cancellationTerms(booking) ? <p>{cancellationTerms(booking)}</p> : null}
+                                {cancellationTerms(bookingToCancel) ? <p>{cancellationTerms(bookingToCancel)}</p> : null}
                                 <p>
                                   This can&apos;t be undone.{" "}
                                   <Link
@@ -1142,10 +1200,10 @@ const ManageBookings: React.FC = () => {
                                 </p>
                               </div>
                             }
-                            confirmLabel="Yes, cancel booking"
-                            cancelLabel="Keep booking"
+                            confirmLabel={isOpenRequest(bookingToCancel) ? "Yes, withdraw request" : "Yes, cancel booking"}
+                            cancelLabel={isOpenRequest(bookingToCancel) ? "Keep request" : "Keep booking"}
                             pending={cancelling}
-                            pendingLabel="Cancelling…"
+                            pendingLabel={isOpenRequest(bookingToCancel) ? "Withdrawing…" : "Cancelling…"}
                             open={cancelDialogOpen}
                             onClose={() => {
                               if (cancelling) return;
@@ -1190,8 +1248,9 @@ const ManageBookings: React.FC = () => {
                         setInvoiceData(null);
                       }}
                       className="text-gray-500 hover:text-gray-700"
+                      aria-label="Close invoice"
                     >
-                      <svg
+                      <svg aria-hidden="true"
                         className="w-6 h-6"
                         fill="none"
                         stroke="currentColor"
