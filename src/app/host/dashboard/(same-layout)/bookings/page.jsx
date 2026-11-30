@@ -43,6 +43,7 @@ import { addDays, format, addMonths, subMonths } from "date-fns";
 import { Calendar as CalendarIcon, MoreHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { hostBookingAction, hostCanCancel } from "@/lib/host-booking-actions";
 import { useRouter } from "next/navigation";
 import Invoice from "../../../../../components/invoice";
 import {
@@ -59,6 +60,8 @@ import { counterpartName } from "@/lib/displayName";
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 // Mock data for reservations
 const reservations = [];
+// Stay dates are UTC midnights: the same calendar day in every time zone.
+const stayDay = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }) : ""; };
 
 export default function ReservationsPage() {
   // Upcoming by default (Airbnb's Reservations opens on Upcoming): the old
@@ -163,7 +166,7 @@ export default function ReservationsPage() {
       const token = readStoredToken();
       if (!token) return { data: [], total: 0, error: null };
       const response = await fetch(
-        `${API_URL}/booking/analytics-filter?search=${searchValue}&status=${status}&from=${from}&to=${to}&hostId=${hostId}&limit=${rowsPerPage}&skip=${skip}`,
+        `${API_URL}/booking/analytics-filter?search=${encodeURIComponent(searchValue)}&status=${status}&from=${from}&to=${to}&hostId=${hostId}&limit=${rowsPerPage}&skip=${skip}`,
         {
           method: "GET",
           headers: {
@@ -217,13 +220,18 @@ export default function ReservationsPage() {
       });
     }
   };
+  // The invoice shows only this booking's payment: the previous one is cleared
+  // first, and a slow answer for an earlier booking is ignored.
+  const paymentFor = useRef(null);
   const getPayment = async (bookingId) => {
+    paymentFor.current = bookingId;
+    setPayment(undefined);
     const getLocalData = await localStorage.getItem("token");
     const data = JSON.parse(getLocalData);
     if (data) {
       try {
         const response = await fetch(
-          `${API_URL}/payment/booking?id=${bookingId}`,
+          `${API_URL}/payment/booking?id=${encodeURIComponent(bookingId)}`,
           {
             method: "GET",
             headers: {
@@ -239,7 +247,7 @@ export default function ReservationsPage() {
         if (process.env.NEXT_PUBLIC_ENV === "dev") {
           console.log("enll", result);
         }
-        setPayment(result.data);
+        if (paymentFor.current === bookingId) setPayment(result.data);
       } catch (err) {
         console.error(err);
       }
@@ -249,93 +257,14 @@ export default function ReservationsPage() {
 
   // The backend derives both parties (and their emails) from the booking;
   // the request carries only the booking id.
-  const sendConfirmationToUser = async (bookingId) => {
-    try {
-      const getLocalData = await localStorage.getItem("token");
-      const data = JSON.parse(getLocalData);
-
-      if (data) {
-        const response = await fetch(`${API_URL}/booking/host/confirm`, {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${data}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            bookingId: bookingId,
-          }),
-        });
-        if (!response.ok) {
-          toast.error("Failed to send approval email");
-          return;
-        }
-        toast.success("Successfully send the approval email");
-        fetchData(selectedBooking?.propertyId?._id, bookingId);
-        return response;
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const sendRejectionToUser = async (bookingId) => {
-    try {
-      const getLocalData = await localStorage.getItem("token");
-      const data = JSON.parse(getLocalData);
-
-      if (data) {
-        const response = await fetch(`${API_URL}/booking/host/cancel`, {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${data}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            bookingId: bookingId,
-          }),
-        });
-        if (!response.ok) {
-          toast.error("Failed to send rejection email");
-          return;
-        }
-        toast.success("Successfully send the rejection email");
-        fetchData(selectedBooking?.propertyId?._id, bookingId);
-        return response;
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-  const sendCancelToUser = async (bookingId) => {
-    try {
-      const getLocalData = await localStorage.getItem("token");
-      const data = JSON.parse(getLocalData);
-
-      if (process.env.NEXT_PUBLIC_ENV === "dev") {
-        console.log("term", bookingId);
-      }
-      if (data) {
-        const response = await fetch(`${API_URL}/booking/host/terminate`, {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${data}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            bookingId: bookingId,
-          }),
-        });
-        if (!response.ok) {
-          toast.error("Failed to send cancellation email");
-          return;
-        }
-        toast.success("Successfully send the cancellation email");
-        fetchData(selectedBooking?.propertyId?._id, bookingId);
-        return response;
-      }
-    } catch (err) {
-      console.error(err);
-    }
+  // Accept / decline / cancel: the server says what happened (and what the
+  // guest gets back); a refusal shows its reason (the guest withdrew, the
+  // request expired...). Either way the list is refreshed.
+  const runAction = async (kind, booking) => {
+    const result = await hostBookingAction(kind, booking);
+    if (result.skipped) return;
+    (result.ok ? toast.success : toast.error)(result.message, { duration: 8000 });
+    fetchData(booking?.propertyId?._id, booking?._id);
   };
   const openModal = (action, booking) => {
     setModalAction(action);
@@ -349,11 +278,8 @@ export default function ReservationsPage() {
   }
   const handleModalConfirm = () => {
     const booking = selectedBooking;
-    const { _id } = booking;
 
-    if (modalAction === "accept") sendConfirmationToUser(_id);
-    if (modalAction === "reject") sendRejectionToUser(_id);
-    if (modalAction === "cancel") sendCancelToUser(_id);
+    if (["accept", "reject", "cancel"].includes(modalAction)) runAction(modalAction, booking);
 
     setModalOpen(false);
   };
@@ -573,19 +499,7 @@ export default function ReservationsPage() {
                 </DropdownMenuItem>
               ) : null} */}
               {(() => {
-                const now = moment().tz("Asia/Kolkata");
-                const checkInTime = moment(booking?.checkIn)
-                  .tz("Asia/Kolkata")
-                  .hour(booking?.propertyId?.checkinTime)
-                  .minute(0)
-                  .second(0);
-  
-                const hoursDiff = checkInTime.diff(now, "hours");
-  
-                if (process.env.NEXT_PUBLIC_ENV === "dev") {
-                  console.log("what i", hoursDiff);
-                }
-                return hoursDiff >= 24 ? (
+                return hostCanCancel(booking) ? (
                   <DropdownMenuItem
                     className="text-red-600"
                     onClick={() => openModal("cancel", booking)}
@@ -634,19 +548,7 @@ export default function ReservationsPage() {
               </DropdownMenuItem>
             ) : null} */}
             {(() => {
-              const now = moment().tz("Asia/Kolkata");
-              const checkInTime = moment(booking?.checkIn)
-                .tz("Asia/Kolkata")
-                .hour(booking?.propertyId?.checkinTime)
-                .minute(0)
-                .second(0);
-  
-              const hoursDiff = checkInTime.diff(now, "hours");
-  
-              if (process.env.NEXT_PUBLIC_ENV === "dev") {
-                console.log("what i", hoursDiff);
-              }
-              return hoursDiff >= 24 ? (
+              return hostCanCancel(booking) ? (
                 <DropdownMenuItem
                   className="text-red-600"
                   onClick={() => openModal("cancel", booking)}
@@ -677,6 +579,8 @@ export default function ReservationsPage() {
               <div className="sticky rounded-t-2xl top-0 bg-white  border-b flex justify-between items-center px-4 py-3 z-10">
                 <h2 className="text-lg font-semibold text-gray-800">Invoice</h2>
                 <button
+                  type="button"
+                  aria-label="Close invoice"
                   onClick={() => {
                     setShowInvoice(false);
                     setInvoiceData();
@@ -729,6 +633,13 @@ export default function ReservationsPage() {
               : modalAction === "reject"
               ? "Reject"
               : "cancel"
+          }
+          description={
+            modalAction === "accept"
+              ? "The guest's stay is confirmed and they are emailed."
+              : modalAction === "reject"
+              ? "The guest gets a full refund and is emailed. This can't be undone."
+              : "The guest gets a full refund, the nights open up again and the guest is emailed. This can't be undone."
           }
         />
         <div className="flex flex-col md:flex-row md:items-center gap-x-4 w-full ">
@@ -870,20 +781,8 @@ export default function ReservationsPage() {
                   {checkLength(booking?.propertyId?.title)}
                 </span>
               </TableCell>
-              <TableCell>
-                {new Date(booking?.checkIn).toLocaleDateString("en-US", {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </TableCell>
-              <TableCell>
-                {new Date(booking?.checkOut).toLocaleDateString("en-US", {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </TableCell>
+              <TableCell>{stayDay(booking?.checkIn)}</TableCell>
+              <TableCell>{stayDay(booking?.checkOut)}</TableCell>
               <TableCell>
                 <StatusPill status={booking?.status} />
               </TableCell>

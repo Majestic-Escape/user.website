@@ -7,7 +7,7 @@ export default function RefundPolicy() {
             Refund Policy
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-stone">
-            Last updated: June 1, 2024
+            Last updated: 30 November 2026
           </p>
         </div>
       </header>
@@ -27,10 +27,15 @@ export default function RefundPolicy() {
                       Eligibility for Refunds
                     </dt>
                     <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                      Refunds are available for cancellations made at least 48
-                      hours before the scheduled check-in time. Cancellations
-                      made less than 48 hours before check-in are not eligible
-                      for a refund.
+                      Whether a cancellation is refunded depends on the stay&apos;s
+                      cancellation policy, shown on every listing and at checkout.
+                      Flexible: a full refund if you cancel at least 24 hours before
+                      check-in. Moderate: a full refund if you cancel at least 7 days
+                      before check-in. Strict: no refund. Check-in means the stay&apos;s
+                      check-in time on the check-in date, India time. If the host
+                      declines your request, doesn&apos;t reply within 24 hours or
+                      cancels your stay, you always get a full refund, and so do you
+                      if you withdraw a request before the host accepts it.
                     </dd>
                   </div>
                   <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
@@ -38,10 +43,8 @@ export default function RefundPolicy() {
                       Refund Amount
                     </dt>
                     <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                      For eligible cancellations, we offer a full refund of the
-                      booking amount, minus any applicable processing fees. The
-                      processing fee is 2% of the total booking amount or $10,
-                      whichever is less.
+                      An eligible refund is the full amount you paid. There is no
+                      processing fee.
                     </dd>
                   </div>
                   <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
@@ -49,10 +52,11 @@ export default function RefundPolicy() {
                       Refund Process
                     </dt>
                     <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                      Refunds will be processed within 5-10 business days after
-                      the cancellation request is approved. The refund will be
-                      credited back to the original payment method used for the
-                      booking.
+                      Refunds go back to your original payment method through our
+                      payment partner, Razorpay. Most banks show them within minutes;
+                      some take up to 5 to 7 working days. If a refund can&apos;t be
+                      sent straight away, we retry automatically and keep you updated
+                      by email.
                     </dd>
                   </div>
                   <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
@@ -60,10 +64,9 @@ export default function RefundPolicy() {
                       Non-Refundable Bookings
                     </dt>
                     <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                      Some special rates or promotions may be non-refundable.
-                      These will be clearly marked during the booking process.
-                      Non-refundable bookings are not eligible for a refund
-                      under any circumstances.
+                      Stays with a Strict cancellation policy are non-refundable.
+                      The policy is shown on the listing and at checkout before you
+                      pay.
                     </dd>
                   </div>
                   <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
@@ -82,11 +85,11 @@ export default function RefundPolicy() {
                       Modifications to Bookings
                     </dt>
                     <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                      If you need to modify your booking, please contact us at
-                      least 48 hours before your check-in time. Modifications
-                      are subject to availability and may result in price
-                      changes. If the new booking is less expensive, we will
-                      refund the difference according to our refund policy.
+                      To change a booking, contact us before check-in. Our team can
+                      move it to other free dates when the price stays the same. A
+                      change that would change the price needs a cancellation and a
+                      new booking; any refund then follows the stay&apos;s cancellation
+                      policy.
                     </dd>
                   </div>
                 </dl>
