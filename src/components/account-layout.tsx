@@ -7,12 +7,14 @@ import NotAuthorized from "@/components/not-authorized";
 
 interface LayoutProps {
   children: ReactNode;
+  /** The breadcrumb's last item (md+); phones show it in the top bar (pushed-pages). */
+  title?: string;
 }
 
 // Account pages (Personal information): white page right under the header. On phones the top bar is
 // the page's own Back + title (components/nav/guest-phone-bar, lib/nav/pushed-pages), so the
 // "Profile › Personal information" breadcrumb is only drawn from md up.
-export default function AccountLayout({ children }: LayoutProps) {
+export default function AccountLayout({ children, title }: LayoutProps) {
   const [isAuth, setIsAuth] = useState(false);
   const [checked, setChecked] = useState(false);
 
@@ -30,7 +32,7 @@ export default function AccountLayout({ children }: LayoutProps) {
     <div className="min-h-screen bg-white pt-12 font-poppins md:pt-[76px]">
       <div className="hidden md:block">
         <div className="mx-auto max-w-[1400px]">
-          <AccountHeader />
+          <AccountHeader title={title} />
         </div>
       </div>
       {/* min-w-0: a long e-mail must wrap, never widen the page. A div: the (landing) layout's

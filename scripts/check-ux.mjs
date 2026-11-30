@@ -346,6 +346,7 @@ check("stay place line: kind + where, sentence case", () => {
 const PP = load(join(root, "src/lib/nav/pushed-pages.ts"));
 check("pushed pages: Back + title on phones for pages opened from a tab; tabs stay tabs", () => {
   assert.deepEqual(PP.pushedPage("/account/personal-info"), { title: "Personal information", parent: "/profile" });
+  assert.deepEqual(PP.pushedPage("/account/privacy"), { title: "Privacy", parent: "/profile" });
   assert.deepEqual(PP.pushedPage("/privacy-policy/"), { title: "Privacy Policy", parent: "/profile" });
   assert.deepEqual(PP.pushedPage("/blog/top-5-reasons-why-homestays-are-better-than-hotels"), { title: "Blog", parent: "/blogs" });
   assert.deepEqual(PP.pushedPage("/help-center/local-rules/goa"), { title: "Local rules", parent: "/help-center" });

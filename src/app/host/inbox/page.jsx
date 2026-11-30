@@ -44,6 +44,8 @@ import ReplyPreviewBar from "@/components/chat/ReplyPreviewBar";
 import ScrollToLatest from "@/components/chat/ScrollToLatest";
 import { isNearBottom } from "@/lib/chat/threadPosition";
 import SendStatus from "@/components/chat/SendStatus";
+import { PresenceSubtitle } from "@/components/chat/PresenceSubtitle";
+import { usePresence } from "@/hooks/usePresence";
 import { useReplyTo } from "@/hooks/useReplyTo";
 import { useSendLifecycle } from "@/hooks/useSendLifecycle";
 import { useConnectionBadge } from "@/hooks/useConnectionBadge";
@@ -139,6 +141,8 @@ export default function HostInboxPage() {
   // singleton; only a lost connection is shown.
   const connectionBadge = useConnectionBadge();
   const composerBlocked = connectionBadge === "offline" || connectionBadge === "error";
+  // The guest's online / last seen under their name (WhatsApp-style).
+  const guestPresence = usePresence(selectedConversation?.id);
 
   // The composer text belongs to the thread it was typed in: stashed when
   // another thread is opened, restored when this one is opened again.
@@ -1407,11 +1411,12 @@ export default function HostInboxPage() {
           </Avatar>
           <div className="flex-1 min-w-0 overflow-hidden">
             <h3 className="font-semibold truncate">{getGuestName(selectedConversation)}</h3>
-            {isTyping ? (
-              <p className="text-sm text-primaryGreen truncate animate-pulse">Typing...</p>
-            ) : (
-              <p className="text-sm text-gray-500 truncate">Property Enquiry · Guest</p>
-            )}
+            <PresenceSubtitle
+              typing={isTyping}
+              presence={guestPresence}
+              fallback="Property Enquiry · Guest"
+              className="text-sm"
+            />
           </div>
           <Button
             variant="ghost"

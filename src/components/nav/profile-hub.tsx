@@ -14,6 +14,7 @@ import {
   FileText,
   Handshake,
   Info,
+  Lock,
   Newspaper,
   ReceiptText,
   Scale,
@@ -26,11 +27,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAccountProfile } from "@/lib/account-profile";
 import { cn } from "@/lib/utils";
 
-// Shared with the host Menu page (components/host/host-menu-hub.tsx).
-export type Row = { label: string; href: string; icon: React.ComponentType<{ className?: string }> };
+// Shared with the host Menu page (components/host/host-menu-hub.tsx). `className` goes on the row
+// (e.g. "msg-only": hidden while messaging is off, see globals.css).
+export type Row = { label: string; href: string; icon: React.ComponentType<{ className?: string }>; className?: string };
 
-// Only pages that exist: /account has no security, payments, taxes or privacy pages (they were 404s here).
-const ACCOUNT: Row[] = [{ label: "Personal information", href: "/account/personal-info", icon: User }];
+// Only pages that exist: /account has no security, payments or taxes pages (they were 404s here).
+// Privacy (last seen & online) is a messaging setting, so it goes when messaging does.
+export const PRIVACY_ROW: Row = { label: "Privacy", href: "/account/privacy", icon: Lock, className: "msg-only" };
+const ACCOUNT: Row[] = [{ label: "Personal information", href: "/account/personal-info", icon: User }, PRIVACY_ROW];
 const SUPPORT: Row[] = [
   { label: "Help Centre", href: "/help-center", icon: CircleHelp },
   { label: "FAQ", href: "/faq", icon: FileText },
@@ -63,8 +67,8 @@ export function Section({ title, rows }: { title: string; rows: Row[] }) {
     <section className="mt-8">
       <h2 className="font-bricolage text-lg font-semibold text-absoluteDark">{title}</h2>
       <ul className="mt-1">
-        {rows.map(({ label, href, icon: Icon }) => (
-          <li key={href + label}>
+        {rows.map(({ label, href, icon: Icon, className }) => (
+          <li key={href + label} className={className}>
             <Link
               href={href}
               prefetch={false}
