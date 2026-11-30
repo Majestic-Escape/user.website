@@ -128,7 +128,7 @@ export function SafetyDetails({ updateFormData, formData }) {
 
   return (
     <div className="max-w-4xl mx-auto p-6 md:min-h-screen md:bg-background">
-      <main className="container mx-auto max-w-3xl py-12">
+      <div className="container mx-auto max-w-3xl py-12">
         <div className="">
           <TextReveal>
             <h3 className="text-xl md:text-2xl mb-8 font-bricolage text-absoluteDark font-semibold">
@@ -269,7 +269,7 @@ export function SafetyDetails({ updateFormData, formData }) {
             </div>
           </DialogContent>
         </Dialog>
-      </main>
+      </div>
     </div>
   );
 }

@@ -54,7 +54,7 @@ export function DiscountSettings({ updateFormData, formData }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <main className="container mx-auto max-w-3xl py-12">
+      <div className="container mx-auto max-w-3xl py-12">
       <TextReveal>
          <div className=" mb-8">
           <h3 className="text-xl md:text-2xl font-bricolage text-absoluteDark font-semibold">
@@ -116,7 +116,7 @@ export function DiscountSettings({ updateFormData, formData }) {
           </Link>
         </p>
         </TextReveal>
-      </main>
+      </div>
     </div>
   );
 }

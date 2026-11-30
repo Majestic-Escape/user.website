@@ -141,7 +141,7 @@ export function CancellationSettings({ updateFormData, formData }) {
 
   return (
     <div className=" max-w-4xl mx-auto p-6 md:min-h-screen md:bg-background">
-      <main className="container max-w-3xl mx-auto py-12">
+      <div className="container max-w-3xl mx-auto py-12">
         <TextReveal>
           <h3 className="text-xl md:text-2xl mb-8 font-bricolage text-absoluteDark font-semibold">
             Decide Cancellation Policy
@@ -244,7 +244,7 @@ export function CancellationSettings({ updateFormData, formData }) {
             </div>
           </RadioGroup>
         </TextReveal>
-      </main>
+      </div>
     </div>
   );
 }

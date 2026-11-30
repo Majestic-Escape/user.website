@@ -43,6 +43,7 @@ import {
   fetchProperty,
 } from "@/lib/api/property";
 import { verifyWithRetry } from "@/lib/payment-verify";
+import { replaceTo } from "@/lib/nav/back";
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 // "Change dates" is a rare step here: its calendar (react-day-picker) loads on
 // the first open instead of with every checkout.
@@ -1081,7 +1082,9 @@ function BookPageContent() {
               // page was open); a human is deciding. No confirmation calls.
               toast(SERVER_MESSAGES.UNDER_REVIEW, { duration: 8000 });
               summaryParams.set("instant", "false");
-              router.push(`/booking-summary?${summaryParams.toString()}`);
+              // replace, not push: the paid checkout must not be one Back away (Back / the phone back gesture
+              // would land on a checkout that offers Pay again); the confirmation takes its place in history
+              replaceTo(router, `/booking-summary?${summaryParams.toString()}`);
               return;
             }
             let update;
@@ -1142,7 +1145,9 @@ function BookPageContent() {
               toast(SERVER_MESSAGES.UNDER_REVIEW, { duration: 8000 });
               summaryParams.set("instant", "false");
             }
-            router.push(`/booking-summary?${summaryParams.toString()}`);
+            // replace, not push: the paid checkout must not be one Back away (Back / the phone back gesture
+            // would land on a checkout that offers Pay again); the confirmation takes its place in history
+            replaceTo(router, `/booking-summary?${summaryParams.toString()}`);
           }
 
           // router.push(`/booking-summary/${response.razorpay_payment_id}`);

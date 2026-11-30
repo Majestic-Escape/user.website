@@ -302,6 +302,24 @@ check("stay place line: kind + where, sentence case", () => {
   assert.equal(F.placeLine({}), "");
 });
 
+const PP = load(join(root, "src/lib/nav/pushed-pages.ts"));
+check("pushed pages: Back + title on phones for pages opened from a tab; tabs stay tabs", () => {
+  assert.deepEqual(PP.pushedPage("/account/personal-info"), { title: "Personal information", parent: "/profile" });
+  assert.deepEqual(PP.pushedPage("/privacy-policy/"), { title: "Privacy Policy", parent: "/profile" });
+  assert.deepEqual(PP.pushedPage("/blog/top-5-reasons-why-homestays-are-better-than-hotels"), { title: "Blog", parent: "/blogs" });
+  assert.deepEqual(PP.pushedPage("/help-center/local-rules/goa"), { title: "Local rules", parent: "/help-center" });
+  assert.deepEqual(PP.pushedPage("/booking-summary"), { title: "Trip details", parent: "/manage-bookings" });
+  for (const tab of ["/", "/manage-bookings", "/messages", "/profile", "/help-center", "/stays", "/stay/abc", "/book/stay/abc", "/blogs-x", "/aboutx", null, ""]) {
+    assert.equal(PP.pushedPage(tab), null, String(tab));
+  }
+});
+
+check("web fonts fall back to a sans-serif (a weight not loaded yet / offline is never the default serif)", () => {
+  const tw = readFileSync(join(root, "tailwind.config.ts"), "utf8");
+  assert.match(tw, /bricolage: \["var\(--font-bricolage\)", "system-ui", "sans-serif"\]/);
+  assert.match(tw, /poppins: \["var\(--font-poppins\)", "system-ui", "sans-serif"\]/);
+});
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exit(1);
