@@ -8,6 +8,8 @@
 //     no private listing fields
 //   - lib/chat/composer.js: a chat message stays one line (breaks → spaces,
 //     caret kept, never longer)
+//   - lib/chat/presence.js: WhatsApp's "Last seen ..." wording and which
+//     presence report wins (newer only, private until a visible answer)
 // Sources are transpiled in memory; a Map-backed localStorage stands in.
 //
 // Usage: node scripts/check-ux.mjs   (npm run check:ux)
@@ -88,6 +90,7 @@ const T = load(join(root, "src/lib/chat/threadCache.js"));
 const C = load(join(root, "src/lib/conversationsCache.js"));
 const P = load(join(root, "src/lib/propertyDetailsCache.js"));
 const M = load(join(root, "src/lib/chat/composer.js"));
+const PR = load(join(root, "src/lib/chat/presence.js"));
 
 console.log("guests");
 check("capacity excludes infants; summary", () => {
@@ -282,6 +285,44 @@ check("flattening never makes a message longer (maxLength still holds)", () => {
   const samples = ["\n", "\n\n\n", "a\nb\nc", "\r\n".repeat(50), "x".repeat(1999) + "\n"];
   for (const t of samples) assert.ok(M.flattenLineBreaks(t).text.length <= t.length, JSON.stringify(t));
   assert.equal(M.hasLineBreak(M.flattenLineBreaks("a\u2028b\nc").text), false);
+});
+
+console.log("chat presence");
+check("last seen reads like WhatsApp: today, yesterday, date this year, date and year before", () => {
+  const now = new Date(2026, 11, 1, 10, 0); // 1 Dec 2026, 10:00 local
+  const L = (d) => PR.formatLastSeen(d, now, "en-IN");
+  assert.equal(L(new Date(2026, 11, 1, 9, 5)), "Last seen today at 9:05 am");
+  assert.equal(L(new Date(2026, 11, 1, 0, 0)), "Last seen today at 12:00 am");
+  assert.equal(L(new Date(2026, 10, 30, 23, 59)), "Last seen yesterday at 11:59 pm");
+  assert.equal(L(new Date(2026, 10, 30, 0, 1).toISOString()), "Last seen yesterday at 12:01 am", "ISO string from the server");
+  assert.equal(L(new Date(2026, 10, 27, 21, 5)), "Last seen 27 Nov at 9:05 pm");
+  assert.equal(L(new Date(2026, 0, 1, 8, 0)), "Last seen 1 Jan at 8:00 am");
+  assert.equal(L(new Date(2025, 11, 31, 23, 59)), "Last seen 31 Dec 2025");
+  assert.equal(L(new Date(2026, 11, 1, 10, 3)), "Last seen today at 10:03 am", "a little ahead (clock skew) is today");
+  for (const bad of [null, undefined, "", "not a date", NaN]) assert.equal(L(bad), null, String(bad));
+});
+check("a watch answer replaces what is shown; a failed or missing answer means unknown", () => {
+  const was = { userId: "u1", visible: true, online: true, at: "2026-12-01T04:00:00.000Z" };
+  const on = { success: true, userId: "u1", visible: true, online: true, at: "2026-12-01T04:30:00.000Z" };
+  assert.deepEqual(PR.applyPresence(null, on, { ack: true }), { userId: "u1", visible: true, online: true, at: on.at });
+  assert.deepEqual(PR.applyPresence(was, { success: true, userId: "u1", visible: true, online: false, at: null }, { ack: true }), { userId: "u1", visible: true, online: false, at: null }, "never seen");
+  assert.deepEqual(PR.applyPresence(was, { success: true, userId: "u1", visible: false }, { ack: true }), { userId: "u1", visible: false }, "private");
+  assert.equal(PR.applyPresence(was, { success: false, code: "RATE_LIMITED" }, { ack: true }), null);
+  assert.equal(PR.applyPresence(was, null, { ack: true }), null, "timed out");
+});
+check("live reports: only a newer one for the same person counts; private stays private", () => {
+  const shown = { userId: "u1", visible: true, online: true, at: "2026-12-01T04:00:00.000Z" };
+  const off = { userId: "u1", visible: true, online: false, at: "2026-12-01T04:05:00.000Z" };
+  assert.deepEqual(PR.applyPresence(shown, off), off);
+  assert.equal(PR.applyPresence(shown, { ...off, at: "2026-12-01T03:59:00.000Z" }), shown, "older report");
+  assert.equal(PR.applyPresence(shown, { ...off, userId: "u2" }), shown, "someone else");
+  assert.equal(PR.applyPresence(shown, { ...off, at: "garbage" }), shown, "bad time");
+  assert.equal(PR.applyPresence(shown, null), shown);
+  assert.equal(PR.applyPresence(null, off), null, "no answer to a watch yet");
+  const hidden = { userId: "u1", visible: false };
+  assert.equal(PR.applyPresence(hidden, off), hidden, "private until a visible answer");
+  const never = { userId: "u1", visible: true, online: false, at: null };
+  assert.deepEqual(PR.applyPresence(never, { ...off, online: true }), { ...off, online: true }, "first report after never seen");
 });
 
 // lib/stay-facts.js: the stay page's overview lines (Airbnb's order and plurals)

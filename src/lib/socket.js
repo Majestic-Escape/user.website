@@ -6,8 +6,14 @@ import {
   isMessagingDisabledResponse,
   markMessagingDisabled,
 } from "@/lib/use-messaging-enabled";
+import { applyPresence } from "@/lib/chat/presence";
 
 const CHAT_URL = process.env.NEXT_PUBLIC_CHAT_URL || "http://localhost:3001";
+// A chat server without presence never answers a watch; give up after this.
+const PRESENCE_ACK_MS = 8000;
+
+// "Online" on the chat server = this page is visible (WhatsApp: the app is open).
+const pageVisible = () => typeof document !== "undefined" && document.visibilityState === "visible";
 
 /**
  * Singleton socket manager to prevent duplicate connections.
@@ -32,10 +38,17 @@ class SocketManager {
     // rooms behind the Redis adapter (production), so this is the only thing
     // that brings a thread back to life after a transport drop.
     this.pendingRejoin = new Set();
+    // Presence: the visibility last told to the server, and the one person
+    // whose online / last seen the open thread shows ({ conversationId,
+    // onChange, state }; see watchPresence).
+    this.sentActive = null;
+    this.presenceWatch = null;
     this._onConnect = this._onConnect.bind(this);
     this._onDisconnect = this._onDisconnect.bind(this);
     this._onError = this._onError.bind(this);
     this._onMessagingDisabled = this._onMessagingDisabled.bind(this);
+    this._onPresenceUpdate = this._onPresenceUpdate.bind(this);
+    this._onPresenceReset = this._onPresenceReset.bind(this);
   }
 
   /**
@@ -56,6 +69,58 @@ class SocketManager {
     if (!has("messaging:disabled", this._onMessagingDisabled)) {
       this.socket.on("messaging:disabled", this._onMessagingDisabled);
     }
+    if (!has("presence:update", this._onPresenceUpdate)) this.socket.on("presence:update", this._onPresenceUpdate);
+    if (!has("presence:reset", this._onPresenceReset)) this.socket.on("presence:reset", this._onPresenceReset);
+  }
+
+  /**
+   * Show the online / last seen of the other person in this conversation
+   * (one at a time: a new call replaces the previous one). `onChange` gets
+   * null (unknown: show the usual label), { visible:false } (private) or
+   * { visible:true, online, at }. Re-asked after every (re)connect and when
+   * either side flips the privacy switch. Returns the unsubscribe.
+   */
+  watchPresence(conversationId, onChange) {
+    const watch = { conversationId, onChange, state: null };
+    this.presenceWatch = watch;
+    this._askPresence();
+    return () => {
+      if (this.presenceWatch !== watch) return;
+      this.presenceWatch = null;
+      if (this.socket?.connected) this.socket.emit("presence:unwatch");
+    };
+  }
+
+  _askPresence() {
+    const watch = this.presenceWatch;
+    if (!watch || !this.socket?.connected) return;
+    this.socket.timeout(PRESENCE_ACK_MS).emit("presence:watch", { conversationId: watch.conversationId }, (err, res) => {
+      if (this.presenceWatch === watch) this._setPresence(watch, applyPresence(watch.state, err ? null : res, { ack: true }));
+    });
+  }
+
+  _setPresence(watch, state) {
+    if (state === watch.state) return;
+    watch.state = state;
+    watch.onChange(state);
+  }
+
+  _onPresenceUpdate(data) {
+    const watch = this.presenceWatch;
+    if (watch) this._setPresence(watch, applyPresence(watch.state, data));
+  }
+
+  _onPresenceReset() {
+    this._askPresence();
+  }
+
+  /** Tell the server whether this page is visible (only when that changed). */
+  _sendPresence() {
+    if (!this.socket?.connected) return;
+    const active = pageVisible();
+    if (active === this.sentActive) return;
+    this.sentActive = active;
+    this.socket.emit("presence:set", { active });
   }
 
   /**
@@ -79,6 +144,11 @@ class SocketManager {
 
     // Rejoin all rooms after reconnection
     this._rejoinRooms();
+    // The handshake carried the visibility of that moment; catch up if it
+    // changed since, and ask again for the open thread's person (the server
+    // forgot the old socket's watch).
+    this._sendPresence();
+    this._askPresence();
   }
 
   _onDisconnect(reason) {
@@ -91,6 +161,9 @@ class SocketManager {
     // forgot them with the old socket.
     this.joinedRooms.forEach((room) => this.pendingRejoin.add(room));
     this.joinedRooms.clear();
+    // Offline, we no longer know the other person's status: show the usual
+    // label until the next connection answers.
+    if (this.presenceWatch) this._setPresence(this.presenceWatch, null);
 
     // Handle different disconnect reasons
     switch (reason) {
@@ -164,6 +237,7 @@ class SocketManager {
 
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") recover();
+      this._sendPresence();
     });
     window.addEventListener("online", recover);
   }
@@ -232,7 +306,12 @@ class SocketManager {
     console.log(`[SocketManager] Creating new socket connection to ${CHAT_URL} (mobile: ${isMobile})`);
 
     this.socket = io(CHAT_URL, {
-      auth: { token },
+      // A function: read on every (re)connect, so each handshake says whether
+      // the page is visible right then (the server counts only visible pages).
+      auth: (cb) => {
+        this.sentActive = pageVisible();
+        cb({ token, active: this.sentActive });
+      },
       // Reconnection settings - prevent rapid reconnect loops
       reconnection: true,
       reconnectionDelay: 1000, // Start with 1s delay
