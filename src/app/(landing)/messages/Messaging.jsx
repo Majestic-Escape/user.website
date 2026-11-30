@@ -42,6 +42,8 @@ import ReplyPreviewBar from "@/components/chat/ReplyPreviewBar";
 import ChatComposerField, { DESKTOP_COMPOSER_CLASS } from "@/components/chat/ChatComposerField";
 import ScrollToLatest from "@/components/chat/ScrollToLatest";
 import SendStatus from "@/components/chat/SendStatus";
+import { PresenceSubtitle } from "@/components/chat/PresenceSubtitle";
+import { usePresence } from "@/hooks/usePresence";
 import { useReplyTo } from "@/hooks/useReplyTo";
 import { useSendLifecycle } from "@/hooks/useSendLifecycle";
 import { useConnectionBadge } from "@/hooks/useConnectionBadge";
@@ -170,6 +172,8 @@ export default function MessagesPage() {
   // singleton; only a lost connection is shown.
   const connectionBadge = useConnectionBadge();
   const composerBlocked = connectionBadge === "offline" || connectionBadge === "error";
+  // The host's online / last seen under their name (WhatsApp-style).
+  const hostPresence = usePresence(selectedConversation?.id);
 
   // The composer text belongs to the thread it was typed in: stashed when
   // another thread is opened, restored when this one is opened again.
@@ -1597,11 +1601,12 @@ export default function MessagesPage() {
               ) : (
                 <Skeleton className="h-4 w-24" />
               )}
-              {isConversationTyping(selectedConversation?.id) ? (
-                <p className="text-xs text-primaryGreen animate-pulse">Typing...</p>
-              ) : (
-                <p className="text-xs text-gray-500">Property Host</p>
-              )}
+              <PresenceSubtitle
+                typing={isConversationTyping(selectedConversation?.id)}
+                presence={hostPresence}
+                fallback="Property Host"
+                className="text-xs"
+              />
             </div>
             <Button
               variant="ghost"
@@ -2242,11 +2247,12 @@ export default function MessagesPage() {
                 ) : (
                   <Skeleton className="h-4 w-24" />
                 )}
-                {isConversationTyping(selectedConversation?.id) ? (
-                  <p className="text-sm text-primaryGreen animate-pulse">Typing...</p>
-                ) : (
-                  <p className="text-sm text-gray-500">Property Host</p>
-                )}
+                <PresenceSubtitle
+                  typing={isConversationTyping(selectedConversation?.id)}
+                  presence={hostPresence}
+                  fallback="Property Host"
+                  className="text-sm"
+                />
               </div>
               <Button
                 variant="ghost"

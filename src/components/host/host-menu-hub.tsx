@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Luggage } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { Avatar, Section, cardCls } from "@/components/nav/profile-hub";
+import { Avatar, PRIVACY_ROW, Section, cardCls } from "@/components/nav/profile-hub";
 import { HOST_MENU_SECTIONS } from "@/components/host/host-nav";
 
 export default function HostMenuHub() {
@@ -44,6 +44,12 @@ export default function HostMenuHub() {
             <Luggage className="h-6 w-6" />
           </span>
         </Link>
+      </div>
+
+      {/* like the guest Profile: Account right after the cards. The whole section goes while
+          messaging is off (its only row, last seen & online, is a messaging setting). */}
+      <div className="msg-only">
+        <Section title="Account" rows={[PRIVACY_ROW]} />
       </div>
 
       {HOST_MENU_SECTIONS.map((s) => (
