@@ -126,6 +126,8 @@ const SERVER_MESSAGES = {
   INVALID_GUESTS: "Please check the number of guests.",
   BOOKING_NOT_PAYABLE: "This booking can no longer be paid. Please start again.",
   ORDER_IN_PROGRESS: "Payment is already being set up — please try again in a moment.",
+  // Razorpay's per-payment cap (₹5,00,000 by default); the server has freed the nights and told our team
+  AMOUNT_OVER_LIMIT: "This stay costs more than we can take in one online payment. Our team has been told and will contact you to arrange it, or you can choose fewer nights and pay now.",
   MAINTENANCE: "Bookings are briefly paused for maintenance — please try again in a few minutes.",
   // SyncGuard: a connected OTA calendar could not be re-checked just now.
   AVAILABILITY_UNVERIFIED: "We couldn't confirm these dates with the host's other booking sites just now. To protect you from a double booking, please try again in a few minutes.",
@@ -977,7 +979,8 @@ function BookPageContent() {
         property?._id,
       );
       if (!order_id?.data?.id) {
-        toast.error(serverErrorMessage(order_id, "Unable to initiate payment. Please try again."));
+        // the over-limit message is longer and is the guest's next step: give it time to be read
+        toast.error(serverErrorMessage(order_id, "Unable to initiate payment. Please try again."), order_id?.code === "AMOUNT_OVER_LIMIT" ? { duration: 10000 } : undefined);
         if (order_id?.code === "PRICE_CHANGED" || order_id?.code === "AMOUNT_MISMATCH") {
           // Re-quote from the live listing; the next Confirm carries the new total.
           queryClient.invalidateQueries({ queryKey: queryKeys.propertyAll(propertyId) });
