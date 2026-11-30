@@ -310,6 +310,84 @@ check("a watch answer replaces what is shown; a failed or missing answer means u
   assert.equal(PR.applyPresence(was, { success: false, code: "RATE_LIMITED" }, { ack: true }), null);
   assert.equal(PR.applyPresence(was, null, { ack: true }), null, "timed out");
 });
+// socketManager's presence plumbing against a fake socket (the real singleton, no network)
+const SOCK = load(join(root, "src/lib/socket.js"));
+function fakeSocket() {
+  const handlers = {};
+  const s = {
+    connected: true,
+    sent: [],
+    on(ev, fn) {
+      (handlers[ev] ||= []).push(fn);
+      return s;
+    },
+    listeners: (ev) => handlers[ev] || [],
+    emit(ev, data) {
+      s.sent.push({ ev, data });
+      return s;
+    },
+    timeout: () => ({ emit: (ev, data, cb) => s.sent.push({ ev, data, cb }) }),
+    fire: (ev, data) => (handlers[ev] || []).forEach((fn) => fn(data)),
+    asks: () => s.sent.filter((x) => x.ev === "presence:watch"),
+  };
+  return s;
+}
+function withSocket(fn) {
+  const sm = SOCK.socketManager;
+  const fake = fakeSocket();
+  sm.socket = fake;
+  sm.presenceWatch = null;
+  sm._ensureListeners();
+  try {
+    fn(sm, fake);
+  } finally {
+    sm.socket = null;
+    sm.presenceWatch = null;
+  }
+}
+const ON = { success: true, userId: "h1", visible: true, online: true, at: "2026-12-01T04:30:00.000Z" };
+check("presence: only the latest watch answer counts (a reset re-asks while one is in flight)", () => {
+  withSocket((sm, fake) => {
+    const seen = [];
+    sm.watchPresence("c1", (s) => seen.push(s));
+    fake.fire("presence:reset");
+    const [first, second] = fake.asks();
+    assert.ok(first && second, "asked twice");
+    second.cb(null, ON);
+    first.cb(null, { success: true, userId: "h1", visible: false }); // older answer, late
+    assert.deepEqual(seen.at(-1), { userId: "h1", visible: true, online: true, at: ON.at });
+  });
+});
+check("presence: a switched-away watch ignores its answer; unwatch only for the current one", () => {
+  withSocket((sm, fake) => {
+    const a = [];
+    const b = [];
+    const stopA = sm.watchPresence("cA", (s) => a.push(s));
+    const stopB = sm.watchPresence("cB", (s) => b.push(s));
+    fake.asks()[0].cb(null, ON);
+    assert.deepEqual(a, [], "A's late answer is dropped");
+    stopA();
+    assert.equal(fake.sent.filter((x) => x.ev === "presence:unwatch").length, 0, "stale unsubscribe sends nothing");
+    stopB();
+    assert.equal(fake.sent.filter((x) => x.ev === "presence:unwatch").length, 1);
+  });
+});
+check("presence: offline = unknown; a timed-out answer = unknown; updates only after a visible answer", () => {
+  withSocket((sm, fake) => {
+    const seen = [];
+    sm.watchPresence("c1", (s) => seen.push(s));
+    fake.fire("presence:update", { ...ON, online: false, at: "2026-12-01T05:00:00.000Z" });
+    assert.deepEqual(seen, [], "no answer yet: ignored");
+    fake.asks()[0].cb(null, ON);
+    fake.fire("presence:update", { ...ON, online: false, at: "2026-12-01T05:00:00.000Z" });
+    assert.equal(seen.at(-1).online, false);
+    sm._onDisconnect("transport close");
+    assert.equal(seen.at(-1), null, "disconnected: unknown");
+    sm._askPresence();
+    fake.asks().at(-1).cb(new Error("timeout"));
+    assert.equal(seen.at(-1), null);
+  });
+});
 check("live reports: only a newer one for the same person counts; private stays private", () => {
   const shown = { userId: "u1", visible: true, online: true, at: "2026-12-01T04:00:00.000Z" };
   const off = { userId: "u1", visible: true, online: false, at: "2026-12-01T04:05:00.000Z" };

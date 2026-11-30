@@ -94,8 +94,12 @@ class SocketManager {
   _askPresence() {
     const watch = this.presenceWatch;
     if (!watch || !this.socket?.connected) return;
+    // Only the latest question's answer counts: a reset can ask again while
+    // the previous answer is still on its way (or about to time out).
+    const asked = (watch.asked = (watch.asked || 0) + 1);
     this.socket.timeout(PRESENCE_ACK_MS).emit("presence:watch", { conversationId: watch.conversationId }, (err, res) => {
-      if (this.presenceWatch === watch) this._setPresence(watch, applyPresence(watch.state, err ? null : res, { ack: true }));
+      if (this.presenceWatch !== watch || watch.asked !== asked) return;
+      this._setPresence(watch, applyPresence(watch.state, err ? null : res, { ack: true }));
     });
   }
 
