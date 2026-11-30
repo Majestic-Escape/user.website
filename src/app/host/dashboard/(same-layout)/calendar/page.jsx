@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addMonths,
   format,
   isSameMonth,
-  isSameDay,
   startOfMonth,
   endOfMonth,
   eachDayOfInterval,
-  addDays,
+  startOfToday,
 } from "date-fns";
 
 import axios from "axios";
@@ -49,10 +48,12 @@ import { USER } from "@/lib/query-presets";
 import { queryKeys } from "@/lib/query-keys";
 import { formatINR, parseFiniteNumber } from "@/lib/format";
 import ConfirmCancelDialog from "@/components/dialog-modal";
-import moment from "moment-timezone";
+import { dayKey, formatStayDay, parseDayKey } from "@/lib/booking/stay-dates";
 import CalendarSyncPanel from "./components/calendar-sync/CalendarSyncPanel";
 import ExplainDialog from "./components/calendar-sync/ExplainDialog";
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+// "10 Dec 2026" for a day key
+const formatNight = (key) => formatStayDay(parseDayKey(key) ?? new Date(key));
 
 const inrShort = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -82,9 +83,9 @@ const FullCalendarPage = () => {
 
   const [explainDate, setExplainDate] = useState(null);
   const [hostBlock, setHostBlock] = useState([]);
-  const [blockedDates, setBlockedDates] = useState([]);
   const [unavailableDates, setUnavailableDates] = useState([]);
-  const arr = [];
+  // the booked / blocked nights didn't load: say so (an empty-looking calendar would mislead)
+  const [datesError, setDatesError] = useState(false);
   const handlePrevMonth = () => {
     if (currentDate > new Date()) {
       setCurrentDate(addMonths(currentDate, -1));
@@ -118,12 +119,12 @@ const FullCalendarPage = () => {
     console.log("nik", unavailableDates, hostBlock);
   }
 
-  const toIST = (date) => {
-    return moment(date).tz("Asia/Kolkata").startOf("day");
-  };
-  const todayIST = () => {
-    return moment().tz("Asia/Kolkata").startOf("day");
-  };
+  // Days are calendar-day keys ("2026-12-10") wherever the host is: the server
+  // lists booked / blocked nights as day keys and counts nights in UTC days,
+  // so a tapped day is sent as that day's UTC midnight (no time-zone shifting).
+  const bookedSet = useMemo(() => new Set(unavailableDates), [unavailableDates]);
+  const blockedSet = useMemo(() => new Set(hostBlock), [hostBlock]);
+  const todayKey = dayKey(new Date());
   const twoMonths = useMediaQuery("(min-width: 768px)");
   // The listing on screen: an answer for one the host has switched away from is dropped.
   const shownId = useRef(propertyId);
@@ -151,156 +152,108 @@ const FullCalendarPage = () => {
       }
       setUnavailableDates(response.data.data);
       setHostBlock(response.data.blocked);
+      setDatesError(false);
     } catch (err) {
       console.error(err);
+      if (shownId.current === id) setDatesError(true);
     }
   }
   useEffect(() => {
     // switching listings: never show the previous listing's booked / blocked days under the new name
     setUnavailableDates([]);
     setHostBlock([]);
+    setDatesError(false);
     fetchDates();
   }, [propertyId]);
   // Calendar sync lives in <CalendarSyncPanel/> (SyncGuard). The page no
   // longer creates an export link on every visit (that minted duplicate
   // feed secrets — defect D7).
-  const saveBlockedDates = async (
-    propertyId,
-
-    checkin,
-    checkout
-  ) => {
+  // Blocks the picked nights (first to last, both included).
+  const saveBlockedDates = async (propertyId, checkin, checkout) => {
     try {
-      const userId = JSON.parse(localStorage.getItem("userId"));
-      const getLocalData = await localStorage.getItem("token");
-      const data = JSON.parse(getLocalData);
-      const newCheckin = checkout
-        ? addDays(new Date(checkin), 1)
-        : addDays(new Date(checkin), 1);
-
-      const newCheckout = checkout
-        ? addDays(new Date(checkout), 2)
-        : addDays(new Date(checkin), 2);
-
+      const first = dayKey(checkin);
+      const last = dayKey(checkout || checkin);
+      const end = new Date(`${last}T00:00:00.000Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
       const response = await fetch(`${API_URL}/booking`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${data}`,
-        },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
-          userId: userId,
           action: "host",
-          guests: 1,
+          propertyId,
           adults: 1,
           children: 0,
           infants: 0,
-          propertyId: propertyId,
-          hostId: userId,
-          status: "confirmed",
-          paymentStatus: "paid",
-          checkIn: newCheckin,
-          subTotal: 0,
-          checkOut: newCheckout,
-          price: 0,
-          currency: "INR",
-          guestData: {
-            adults: [{ name: "host", age: 18 }],
-            children: [],
-          },
+          checkIn: `${first}T00:00:00.000Z`,
+          checkOut: end.toISOString(),
+          guestData: { adults: [{ name: "host", age: 18 }], children: [] },
         }),
       });
+      const result = await response.json().catch(() => null);
       if (!response.ok) {
-        const result = await response.json();
-        toast.error(result.message);
+        toast.error(
+          result?.code === "DATES_UNAVAILABLE"
+            ? "Some of those nights are already booked or blocked. Pick nights that are free."
+            : result?.message || "We couldn't block those nights. Please try again.",
+        );
+        await fetchDates();
         return;
       }
-      const result = await response.json();
+      toast.success(first === last ? `${formatNight(first)} is blocked.` : `${formatNight(first)} to ${formatNight(last)} are blocked.`);
       await fetchDates();
       return result;
     } catch (err) {
       console.error(err);
+      toast.error("We couldn't reach the server. Please check your connection and try again.");
     }
   };
-  const unblockDates = async (selectedDate) => {
+  // Opens exactly one night (the rest of a longer block stays blocked).
+  const unblockDates = async (key) => {
     try {
-      const userId = JSON.parse(localStorage.getItem("userId"));
-      const getLocalData = await localStorage.getItem("token");
-      const data = JSON.parse(getLocalData);
-
-      const response = await fetch(
-        `${API_URL}/booking/unblock-dates/${propertyId}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${data}`,
-          },
-          body: JSON.stringify({
-            selectedDate: moment(selectedDate)
-              .tz("Asia/Kolkata")
-              .format("YYYY-MM-DD"),
-            userId: userId,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/booking/unblock-dates/${propertyId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ selectedDate: key }),
+      });
+      const result = await response.json().catch(() => null);
       if (!response.ok) {
+        toast.error(result?.message || "We couldn't open that night. Please try again.");
+        await fetchDates();
         return;
       }
-      toast.success("You have successfully unblocked date");
+      toast.success(`${formatNight(key)} is open for bookings again.`);
       await fetchDates();
     } catch (error) {
       console.error(error);
+      toast.error("We couldn't reach the server. Please check your connection and try again.");
     }
   };
 
   const handleDateClick = (date) => {
-    const clickedIST = toIST(date);
-
-    // FORMAT as YYYY-MM-DD using IST
-    const clickedDateString = clickedIST.format("YYYY-MM-DD");
-
-    if (unavailableDates.includes(clickedDateString)) {
+    const key = dayKey(date);
+    if (bookedSet.has(key)) {
       // Explain what blocks it (Majestic booking, Airbnb, a hold, …).
-      setExplainDate(clickedDateString);
+      setExplainDate(key);
       return;
     }
-
-    if (arr.includes(clickedDateString)) {
-      toast.error("Past date cannot be reserved.");
+    if (key < todayKey) {
+      toast.error("Past nights can't be blocked.");
       return;
     }
-
-    if (hostBlock.includes(clickedDateString)) {
+    if (blockedSet.has(key)) {
       setSelectedDate(date);
       setConfirmDialogOpen(true);
       return;
     }
-
     setSelectedDate(date);
     setDateRange({ from: date, to: null });
     setIsDialogOpen(true);
   };
 
   const handleBlockDates = () => {
-    if (dateRange.from && dateRange.to) {
-      const dates = eachDayOfInterval({
-        start: dateRange.from,
-        end: addDays(dateRange.to, -2),
-      });
-
-      setBlockedDates((prev) => [...prev, ...dates]);
-      saveBlockedDates(propertyId, dateRange.from, dateRange.to);
-    } else if (dateRange.from) {
-      setBlockedDates((prev) => [...prev, dateRange.from]);
-      saveBlockedDates(propertyId, dateRange.from, dateRange.to);
-    }
+    if (dateRange.from) saveBlockedDates(propertyId, dateRange.from, dateRange.to);
     setIsDialogOpen(false);
   };
-
-  if (process.env.NEXT_PUBLIC_ENV === "dev") {
-    console.log("what th", arr);
-  }
   const renderCalendar = () => {
     const monthStart = startOfMonth(currentDate);
     const startDayIndex = monthStart.getDay();
@@ -324,24 +277,16 @@ const FullCalendarPage = () => {
         ))}
 
         {monthDays.map((day) => {
-          const isReserved = unavailableDates.some((date) =>
-            isSameDay(date.toString(), day)
-          );
-          const isBlocked = hostBlock.some((date) => isSameDay(date, day));
-          const today = todayIST();
-          const isUnable = toIST(day).isBefore(today);
+          const key = dayKey(day);
+          const isReserved = bookedSet.has(key);
+          const isBlocked = blockedSet.has(key);
+          const isUnable = key < todayKey;
           // One line under the date: the state, or the nightly price on a free
           // future day (it used to print a literal "$" on every day). Phones
           // get the short form (₹5K, ₹1.3L): "₹5,000" is wider than a day there.
           const price =
             isReserved || isBlocked || isUnable ? null : parseFiniteNumber(listing?.basePrice);
           const note = isReserved ? "Booked" : isBlocked ? "Blocked" : null;
-
-          if (new Date().getMonth() == new Date(day).getMonth()) {
-            if (day > monthStart && day < currentDate) {
-              arr.push(day.toISOString().split("T")[0]);
-            }
-          }
           return (
             <Button
               key={day.toString()}
@@ -382,13 +327,14 @@ const FullCalendarPage = () => {
   // Blocking is the dialog's only action (reserve, offers and per-day pricing
   // were never saved anywhere and are gone).
   const handleDialogSubmit = () => {
+    if (!dateRange.from) return;
     const selectedRange = eachDayOfInterval({
       start: dateRange.from,
-      end: dateRange.to,
-    }).map((d) => format(d, "yyyy-MM-dd"));
-    // Check overlap with existing reserved or host-blocked dates
-    if (selectedRange.some((d) => unavailableDates.includes(d))) {
-      toast.error("Selected dates overlap with existing reserved/blocked dates.");
+      end: dateRange.to || dateRange.from,
+    }).map(dayKey);
+    // Check overlap with existing booked or blocked nights
+    if (selectedRange.some((d) => bookedSet.has(d) || blockedSet.has(d))) {
+      toast.error("Some of those nights are already booked or blocked. Pick nights that are free.");
       return;
     }
     handleBlockDates();
@@ -398,11 +344,13 @@ const FullCalendarPage = () => {
     <div className="container mx-auto px-0 py-4 sm:p-4">
       <ConfirmCancelDialog
         choice={"Unblock"}
+        title={selectedDate ? `Open ${formatNight(dayKey(selectedDate))} for bookings?` : "Open this night for bookings?"}
+        description="Only this night becomes bookable. Any other nights you blocked stay blocked."
+        confirmLabel="Open this night"
+        cancelLabel="Keep it blocked"
         open={confirmDialogOpen}
         onConfirm={() => {
-          unblockDates(
-            moment(selectedDate).tz("Asia/Kolkata").format("YYYY-MM-DD")
-          );
+          if (selectedDate) unblockDates(dayKey(selectedDate));
           setConfirmDialogOpen(false);
         }}
         onClose={() => {
@@ -451,6 +399,14 @@ const FullCalendarPage = () => {
         )
       ) : (
       <>
+      {datesError ? (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+          <p>We couldn&apos;t load this calendar&apos;s booked and blocked nights, so it may look emptier than it is.</p>
+          <Button className="min-h-[44px]" variant="outline" onClick={() => fetchDates()}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
       <Card className="w-full mb-6">
         <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
           <CardTitle className="whitespace-nowrap text-lg sm:text-2xl">{format(currentDate, "MMMM yyyy")}</CardTitle>
@@ -506,9 +462,9 @@ const FullCalendarPage = () => {
               onSelect={setDateRange}
               numberOfMonths={twoMonths ? 2 : 1}
               disabled={[
-                { before: new Date() }, // disable past dates
-                ...unavailableDates.map((d) => new Date(d)), // disable specific unavailable dates
-                ...hostBlock.map((d) => new Date(d)),
+                { before: startOfToday() }, // past nights
+                // booked or blocked nights, as the host's own calendar days
+                (day) => bookedSet.has(dayKey(day)) || blockedSet.has(dayKey(day)),
               ]}
               className="rounded-md border"
             />
