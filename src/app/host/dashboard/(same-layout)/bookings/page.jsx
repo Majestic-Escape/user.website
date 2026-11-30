@@ -43,7 +43,7 @@ import { addDays, format, addMonths, subMonths } from "date-fns";
 import { Calendar as CalendarIcon, MoreHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { hostBookingAction } from "@/lib/host-booking-actions";
+import { hostBookingAction, hostCanCancel } from "@/lib/host-booking-actions";
 import { useRouter } from "next/navigation";
 import Invoice from "../../../../../components/invoice";
 import {
@@ -60,15 +60,8 @@ import { counterpartName } from "@/lib/displayName";
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 // Mock data for reservations
 const reservations = [];
-// Check-in in India time: the stay's first night at the listing's hour (11:00
-// when none is set, as the cancellation policy assumes). .hour(undefined) used
-// to return a number, so a listing without an hour crashed this menu.
-const checkInIST = (booking) => {
-  const h = parseInt(String(booking?.listingSnapshot?.checkinTime ?? booking?.propertyId?.checkinTime ?? ""), 10);
-  return moment.tz(String(booking?.checkIn || "").slice(0, 10), "Asia/Kolkata").hour(h >= 0 && h <= 23 ? h : 11).minute(0).second(0).millisecond(0);
-};
 // Stay dates are UTC midnights: the same calendar day in every time zone.
-const stayDay = (iso) => (iso ? new Date(iso).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }) : "");
+const stayDay = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }) : ""; };
 
 export default function ReservationsPage() {
   // Upcoming by default (Airbnb's Reservations opens on Upcoming): the old
@@ -173,7 +166,7 @@ export default function ReservationsPage() {
       const token = readStoredToken();
       if (!token) return { data: [], total: 0, error: null };
       const response = await fetch(
-        `${API_URL}/booking/analytics-filter?search=${searchValue}&status=${status}&from=${from}&to=${to}&hostId=${hostId}&limit=${rowsPerPage}&skip=${skip}`,
+        `${API_URL}/booking/analytics-filter?search=${encodeURIComponent(searchValue)}&status=${status}&from=${from}&to=${to}&hostId=${hostId}&limit=${rowsPerPage}&skip=${skip}`,
         {
           method: "GET",
           headers: {
@@ -269,6 +262,7 @@ export default function ReservationsPage() {
   // request expired...). Either way the list is refreshed.
   const runAction = async (kind, booking) => {
     const result = await hostBookingAction(kind, booking);
+    if (result.skipped) return;
     (result.ok ? toast.success : toast.error)(result.message, { duration: 8000 });
     fetchData(booking?.propertyId?._id, booking?._id);
   };
@@ -505,8 +499,7 @@ export default function ReservationsPage() {
                 </DropdownMenuItem>
               ) : null} */}
               {(() => {
-                const hoursDiff = checkInIST(booking).diff(moment(), "hours");
-                return hoursDiff >= 24 ? (
+                return hostCanCancel(booking) ? (
                   <DropdownMenuItem
                     className="text-red-600"
                     onClick={() => openModal("cancel", booking)}
@@ -555,8 +548,7 @@ export default function ReservationsPage() {
               </DropdownMenuItem>
             ) : null} */}
             {(() => {
-              const hoursDiff = checkInIST(booking).diff(moment(), "hours");
-              return hoursDiff >= 24 ? (
+              return hostCanCancel(booking) ? (
                 <DropdownMenuItem
                   className="text-red-600"
                   onClick={() => openModal("cancel", booking)}
@@ -587,6 +579,8 @@ export default function ReservationsPage() {
               <div className="sticky rounded-t-2xl top-0 bg-white  border-b flex justify-between items-center px-4 py-3 z-10">
                 <h2 className="text-lg font-semibold text-gray-800">Invoice</h2>
                 <button
+                  type="button"
+                  aria-label="Close invoice"
                   onClick={() => {
                     setShowInvoice(false);
                     setInvoiceData();
@@ -639,6 +633,13 @@ export default function ReservationsPage() {
               : modalAction === "reject"
               ? "Reject"
               : "cancel"
+          }
+          description={
+            modalAction === "accept"
+              ? "The guest's stay is confirmed and they are emailed."
+              : modalAction === "reject"
+              ? "The guest gets a full refund and is emailed. This can't be undone."
+              : "The guest gets a full refund, the nights open up again and the guest is emailed. This can't be undone."
           }
         />
         <div className="flex flex-col md:flex-row md:items-center gap-x-4 w-full ">

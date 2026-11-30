@@ -7,7 +7,7 @@ export default function CancellationPolicy() {
             Cancellation Policy
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-stone">
-            Last updated: June 1, 2024
+            Last updated: 30 November 2026
           </p>
         </div>
       </header>

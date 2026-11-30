@@ -1087,7 +1087,8 @@ function BookPageContent() {
                   : `This booking had already closed before your payment came through, so it can't go ahead. ${amount} is being refunded in full. We've emailed you the details.`,
                 { duration: 12000 },
               );
-              summaryParams.set("instant", "false");
+              // the summary's fallback headline while the booking can't be read
+              summaryParams.set("instant", verify?.lateCaptureKind === "extra" ? (property?.bookingType?.manual ? "false" : "true") : "closed");
               router.push(`/booking-summary?${summaryParams.toString()}`);
               return;
             }

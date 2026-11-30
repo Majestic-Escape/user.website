@@ -132,6 +132,10 @@ function headline(live, instantParam, host) {
   if (instantParam === "true") {
     return { tone: "ok", title: "Your stay is confirmed", text: "We've emailed you the confirmation. Thanks for choosing Majestic Escape." };
   }
+  // checkout: the payment came through after the booking had closed (while the booking can't be read)
+  if (instantParam === "closed") {
+    return { tone: "closed", title: "This booking had already closed", text: "Your payment is being refunded in full. We've emailed you the details." };
+  }
   if (instantParam === "false") {
     return {
       tone: "pending",
@@ -444,7 +448,10 @@ export default function BookingSummaryPage() {
                   <li className="flex gap-2">
                     <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primaryGreen" aria-hidden="true" />
                     <span>
-                      Message {hostName} from Messages to plan your arrival time and key exchange.
+                      {/* in-app messaging can be off: the confirmation email carries the host's contact */}
+                      {head.tone === "ok"
+                        ? `Your confirmation email has ${hostName}'s contact details to plan your arrival time and key exchange.`
+                        : `Once your stay is confirmed, your confirmation email will have ${hostName}'s contact details to plan your arrival.`}
                     </span>
                   </li>
                   <li className="flex gap-2">

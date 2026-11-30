@@ -56,7 +56,9 @@ function refundLine(b: { refund?: RefundInfo; paymentStatus?: string; refundAmou
 }
 
 // What happened to the money, in the guest's words (the server reports it).
-function refundSentence(refund: RefundInfo, paid: boolean): string {
+function refundSentence(refund: RefundInfo, paid: boolean, unclear = false): string {
+  // a refund is due but the server couldn't confirm it yet: never say "no refund"
+  if (!refund && unclear) return "Our team is checking your refund and will email you about it.";
   if (!refund) return paid ? "No refund was due under this stay's cancellation policy." : "";
   const amount = formatINR(refund.amount);
   const ref = refund.refundId ? ` (refund ID ${refund.refundId})` : "";
@@ -518,7 +520,7 @@ const ManageBookings: React.FC = () => {
         // Say what actually happened to the money (the server decides and
         // reports it); an unreadable answer claims nothing about the money.
         const done = withdrawing ? "Your request has been withdrawn." : "Your booking has been cancelled.";
-        const money = result ? refundSentence(result.refund, booking.paymentStatus === "paid") : "";
+        const money = result ? refundSentence(result.refund, booking.paymentStatus === "paid", !!result.refundUnclear) : "";
         toast.success(`${done}${money ? ` ${money}` : ""} We've emailed you the details.`, { duration: 9000 });
         // Only after the 2xx: the list, this booking, and the listing's
         // availability calendar are all stale now.
