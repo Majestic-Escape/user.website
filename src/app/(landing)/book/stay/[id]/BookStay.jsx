@@ -1512,8 +1512,18 @@ function BookPageContent() {
     </div>
   );
 
-  const pageCls = "mx-auto max-w-[1120px] px-5 pb-28 pt-24 font-poppins text-absoluteDark sm:px-6 md:pb-16 md:pt-32 lg:px-10 me-fade-in";
+  // relative z-10: me-fade-in's filled opacity animation makes this box its own stacking context, so the
+  // phone action bar inside it (actionBarCls) was painted under the footer once the footer scrolled in.
+  // Still under the site header (z-1002) and every sheet (z-1004).
+  const pageCls = "relative z-10 mx-auto max-w-[1120px] px-5 pb-28 pt-24 font-poppins text-absoluteDark sm:px-6 md:pb-16 md:pt-32 lg:px-10 me-fade-in";
   const gridCls = "grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-16 xl:gap-24";
+  // Phones: the page's main button stays on screen in a bar at the bottom (Airbnb's app does
+  // the same on Review and continue / Confirm and pay); from md it sits back in the column.
+  // At most 90 px tall: the footer's pb-24 and the page's pb-28 keep everything clear of it.
+  // Mobile-first on purpose: the custom `screens` (min/max objects) switch off max-md:.
+  const actionBarCls =
+    "fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white px-5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-[10px] md:static md:z-auto md:mt-6 md:border-0 md:bg-transparent md:p-0";
+  const actionBarInnerCls = "mx-auto max-w-lg md:mx-0 md:max-w-none";
 
   // Signed out: Airbnb's "Review and continue". The whole stay and its total
   // (taxes included) before the guest is asked to sign in; Continue signs in
@@ -1532,14 +1542,18 @@ function BookPageContent() {
               <p className="mt-2 text-[15px] leading-6 text-graphite">
                 You&apos;ll check your details and pay in the next step. You won&apos;t be charged yet.
               </p>
-              <button
-                type="button"
-                onClick={() => goToLogin(router, currentPath())}
-                disabled={checkoutBlocked !== null}
-                className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-primaryGreen px-6 font-bricolage text-base font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 hover:bg-brightGreen active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-stone disabled:shadow-none motion-reduce:active:scale-100 sm:max-w-[400px]"
-              >
-                {checkoutBlocked ?? "Continue"}
-              </button>
+              <div data-checkout-action className={actionBarCls}>
+                <div className={actionBarInnerCls}>
+                  <button
+                    type="button"
+                    onClick={() => goToLogin(router, currentPath())}
+                    disabled={checkoutBlocked !== null}
+                    className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-primaryGreen px-6 py-2 font-bricolage text-base font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 hover:bg-brightGreen active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-stone disabled:shadow-none motion-reduce:active:scale-100 md:max-w-[400px]"
+                  >
+                    {checkoutBlocked ?? "Continue"}
+                  </button>
+                </div>
+              </div>
             </section>
             <div className="border-t border-gray-200">{policySection}</div>
           </div>
@@ -1607,14 +1621,15 @@ function BookPageContent() {
 
           <section className="pt-8">
             <h2 className="font-bricolage text-[22px] font-semibold">Proceed to payment</h2>
-            <p className="mt-2 text-[15px] leading-6 text-graphite">You&apos;ll be directed to Razorpay to complete payment.</p>
+            {/* phones: this line sits in the bottom bar, right above the Pay button */}
+            <p className="mt-2 hidden text-[15px] leading-6 text-graphite md:block">You&apos;ll be directed to Razorpay to complete payment.</p>
             {paymentIssue && (
               <div
                 ref={paymentIssueRef}
                 role="alert"
                 tabIndex={-1}
                 aria-labelledby="payment-issue-title"
-                className="mt-4 scroll-mt-24 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 me-fade-in outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                className="mt-4 scroll-mb-28 scroll-mt-24 rounded-xl border border-amber-300 bg-amber-50 p-4 md:scroll-mb-0 text-sm text-amber-950 me-fade-in outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               >
                 <div className="flex gap-3">
                   <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" aria-hidden="true" />
@@ -1667,28 +1682,37 @@ function BookPageContent() {
                 </>
               )}
             </p>
-            <button
-              type="button"
-              onClick={async () => {
-                await fetchForm();
-              }}
-              disabled={summaryRoute || ban || checkoutBlocked !== null || confirmingPayment || paymentIssue !== null}
-              aria-busy={confirmingPayment || undefined}
-              className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-primaryGreen px-6 py-3 font-bricolage text-base font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 hover:bg-brightGreen active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-stone disabled:shadow-none disabled:active:scale-100 motion-reduce:active:scale-100 sm:max-w-[400px]"
-            >
-              {ban ? (
-                "You are banned from platform. Check your email"
-              ) : confirmingPayment ? (
-                <>
-                  <Loader2 className="mr-2 h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
-                  Confirming your payment…
-                </>
-              ) : paymentIssue ? (
-                "Payment received"
-              ) : (
-                (checkoutBlocked ?? `Pay ${formatINR(totals.total)}`)
-              )}
-            </button>
+            <div data-checkout-action className={actionBarCls}>
+              <div className={actionBarInnerCls}>
+                <p className="mb-[6px] text-center text-[12px] leading-4 text-graphite md:hidden">
+                  {/* one line at every width: under 360 px the long sentence wrapped and the bar grew to 105 px */}
+                  <span className="[@media(max-width:359px)]:hidden">You&apos;ll be directed to Razorpay to complete payment.</span>
+                  <span className="hidden [@media(max-width:359px)]:inline">You&apos;ll complete payment on Razorpay.</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await fetchForm();
+                  }}
+                  disabled={summaryRoute || ban || checkoutBlocked !== null || confirmingPayment || paymentIssue !== null}
+                  aria-busy={confirmingPayment || undefined}
+                  className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-primaryGreen px-6 py-2 font-bricolage text-base font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 hover:bg-brightGreen active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-absoluteDark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-stone disabled:shadow-none disabled:active:scale-100 motion-reduce:active:scale-100 md:max-w-[400px] md:py-3"
+                >
+                  {ban ? (
+                    "You are banned from platform. Check your email"
+                  ) : confirmingPayment ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
+                      Confirming your payment…
+                    </>
+                  ) : paymentIssue ? (
+                    "Payment received"
+                  ) : (
+                    (checkoutBlocked ?? `Pay ${formatINR(totals.total)}`)
+                  )}
+                </button>
+              </div>
+            </div>
           </section>
         </div>
       </div>
