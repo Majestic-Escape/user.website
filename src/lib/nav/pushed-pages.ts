@@ -6,6 +6,7 @@ export type PushedPage = { title: string; parent: string };
 
 const EXACT: Record<string, PushedPage> = {
   "/account/personal-info": { title: "Personal information", parent: "/profile" },
+  "/account/privacy": { title: "Privacy", parent: "/profile" },
   "/faq": { title: "FAQ", parent: "/profile" },
   "/safety-tips": { title: "Safety tips", parent: "/profile" },
   "/host-faq": { title: "Host FAQ", parent: "/profile" },
