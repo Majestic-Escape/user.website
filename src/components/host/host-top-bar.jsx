@@ -122,7 +122,7 @@ function HostHeader() {
               const on = active === t.href;
               const count = t.href === HOST_INBOX ? unreadCount : 0;
               return (
-                <li key={t.href}>
+                <li key={t.href} className={t.href === HOST_INBOX ? "msg-only" : undefined}>
                   <Link
                     href={t.href}
                     aria-current={on ? "page" : undefined}

@@ -33,7 +33,7 @@ export default function Onboarding() {
 
   return (
     <div className="flex flex-col relative ">
-      <main className="flex-grow container mx-auto  p-4">
+      <div className="flex-grow container mx-auto  p-4">
         <div className=" ">
           <div className=" bg-gray-50">
             <TextReveal>
@@ -83,7 +83,7 @@ export default function Onboarding() {
             </TextReveal>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

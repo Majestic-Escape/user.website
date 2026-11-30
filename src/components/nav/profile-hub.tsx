@@ -23,6 +23,7 @@ import {
   User,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAccountProfile } from "@/lib/account-profile";
 import { cn } from "@/lib/utils";
 
 // Shared with the host Menu page (components/host/host-menu-hub.tsx).
@@ -54,6 +55,10 @@ export const cardCls =
   "flex items-center gap-4 rounded-2xl bg-white p-5 shadow-[0_6px_20px_rgba(0,0,0,0.10)] ring-1 ring-black/5 transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen motion-reduce:active:scale-100";
 
 export function Section({ title, rows }: { title: string; rows: Row[] }) {
+  const router = useRouter();
+  // 18 secondary pages: not all prefetched on every Profile visit, but each one as soon as a
+  // finger lands on it / the pointer hovers / it gets focus, so the tap itself rarely waits.
+  const warm = (href: string) => () => router.prefetch(href);
   return (
     <section className="mt-8">
       <h2 className="font-bricolage text-lg font-semibold text-absoluteDark">{title}</h2>
@@ -62,8 +67,10 @@ export function Section({ title, rows }: { title: string; rows: Row[] }) {
           <li key={href + label}>
             <Link
               href={href}
-              // 18 secondary pages: fetched on tap, not all prefetched on every Profile visit
               prefetch={false}
+              onPointerEnter={warm(href)}
+              onPointerDown={warm(href)}
+              onFocus={warm(href)}
               className="flex min-h-[56px] items-center gap-4 border-b border-gray-100 px-1 text-[15px] text-absoluteDark transition-colors duration-150 active:bg-gray-50 [@media(hover:hover)]:hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen"
             >
               <Icon className="h-6 w-6 shrink-0 text-graphite" aria-hidden="true" />
@@ -92,7 +99,12 @@ export function Avatar({ name, src }: { name: string; src?: string }) {
 export default function ProfileHub() {
   const { user, authReady, logout } = useAuth();
   const router = useRouter();
-  const name = String(user?.name || user?.firstName || "").trim();
+  // The stored session usually holds only the e-mail: the name and photo come from the account
+  // (the same cached query as Personal information). Airbnb's card shows the first name.
+  const { data: profile, isError: profileFailed } = useAccountProfile(user?.email);
+  const name = String(profile?.firstName || user?.firstName || user?.name || "").trim();
+  const photo = profile?.profilePicture || user?.avatar || undefined;
+  const nameLoading = !name && !!user?.email && !profileFailed;
 
   // same as the old Menu sheet's Logout
   const handleLogout = () => {
@@ -116,9 +128,16 @@ export default function ProfileHub() {
       {showIn ? (
         <div className={cn("mt-6 space-y-4", inCls)}>
           <Link href="/account/personal-info" className={cardCls}>
-            <Avatar name={name} src={user?.avatar || undefined} />
+            <Avatar name={name} src={photo} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-lg font-semibold text-absoluteDark">{name || "Your account"}</span>
+              {nameLoading ? (
+                // the name is on its way: a quiet bar, not a generic "Your account"
+                <span className="block py-1" aria-label="Your profile">
+                  <span aria-hidden="true" className="block h-5 w-32 animate-pulse rounded-md bg-gray-200 motion-reduce:animate-none" />
+                </span>
+              ) : (
+                <span className="block truncate text-lg font-semibold text-absoluteDark">{name || "Your profile"}</span>
+              )}
               <span className="block text-sm text-stone">Show profile</span>
             </span>
             <ChevronRight className="h-5 w-5 shrink-0 text-stone" aria-hidden="true" />

@@ -6,7 +6,7 @@
 // provider, the socket manager, the route guard) shares one answer and one
 // request:
 //   - at most one config request per CONFIG_TTL_MS, de-duplicated while in flight
-//   - the last answer is kept in sessionStorage, so the next page of the same
+//   - the last answer is kept in localStorage (a week, as a hint), so the next page
 //     visit paints the right nav straight away (no hidden→shown flicker)
 //   - the chat service's own refusals (a 503 `MESSAGING_DISABLED`, a refused
 //     socket handshake, a `messaging:disabled` event) switch it off at once,
@@ -29,7 +29,13 @@ import { fetchMessagingEnabled } from "@/lib/messaging-config";
 
 const STORAGE_KEY = "me:messaging-enabled";
 const CONFIG_TTL_MS = 60_000;
-const SESSION_MAX_AGE_MS = 5 * 60_000;
+// The last answer is the first paint's assumption for up to a week (localStorage, so a
+// tab Chrome discarded or a new tab starts from it too). It is only a hint: anything
+// older than CONFIG_TTL_MS is looked up again at once. It used to expire after 5 min
+// (sessionStorage), so a tab opened again hours later started "unknown" = shown, and
+// with the phone's network still waking the lookup failed and Messages stayed on screen
+// while messaging was off. app/layout.tsx (CHROME_STATE) reads the same key + age.
+const HINT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
 const RETRY_AFTER_FAIL_MS = 30_000; // do not hammer an unreachable service on every mount
 const RECHECK_WHILE_OFF_MS = 60_000;
 
@@ -42,20 +48,31 @@ let bound = false;
 let offTimer = null;
 const listeners = new Set();
 
-function readSession() {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    const { v, t } = JSON.parse(raw);
-    if (typeof v === "boolean" && typeof t === "number" && Date.now() - t < SESSION_MAX_AGE_MS) {
-      status = v ? "on" : "off";
-      fetchedAt = t;
+function readStored() {
+  // localStorage first; sessionStorage is where builds before 2026-11-30 kept it
+  for (const store of ["localStorage", "sessionStorage"]) {
+    try {
+      const raw = window[store].getItem(STORAGE_KEY);
+      if (!raw) continue;
+      const { v, t } = JSON.parse(raw);
+      if (typeof v === "boolean" && typeof t === "number" && Date.now() - t < HINT_MAX_AGE_MS) {
+        status = v ? "on" : "off";
+        fetchedAt = t; // stale beyond CONFIG_TTL_MS: the first ensureMessagingConfig() looks again
+        return;
+      }
+    } catch {
+      /* storage blocked or malformed: try the next one, else start unknown */
     }
-  } catch {
-    /* storage blocked or malformed: start unknown */
   }
 }
-if (typeof window !== "undefined") readSession();
+if (typeof window !== "undefined") readStored();
+
+// <html data-msg="off"> hides the Messages entries before hydration (app/layout.tsx); keep it true afterwards.
+function syncHtmlFlag() {
+  if (typeof document === "undefined") return;
+  if (status === "off") document.documentElement.setAttribute("data-msg", "off");
+  else document.documentElement.removeAttribute("data-msg");
+}
 
 const notify = () => listeners.forEach((l) => l());
 
@@ -75,16 +92,17 @@ function setStatus(enabled) {
   const next = enabled ? "on" : "off";
   fetchedAt = Date.now();
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ v: enabled, t: fetchedAt }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: enabled, t: fetchedAt }));
   } catch {
     /* ignore */
   }
   if (next === status) return;
   status = next;
+  syncHtmlFlag();
   syncOffTimer();
   notify();
 }
-// A session that starts out "off" (restored from sessionStorage) needs its timer too.
+// A session that starts out "off" (restored from storage) needs its timer too.
 if (typeof window !== "undefined") syncOffTimer();
 
 function bindRefresh() {
@@ -94,6 +112,12 @@ function bindRefresh() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") ensureMessagingConfig();
   });
+  // Restored from the back/forward cache: the page is as it was, the answer may not be.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) ensureMessagingConfig();
+  });
+  // A phone waking up often has no network for the first lookup: ask again once it is back.
+  window.addEventListener("online", () => ensureMessagingConfig({ force: true }));
 }
 
 /** Was the current answer (on or off) read or reported within CONFIG_TTL_MS? */
@@ -103,7 +127,7 @@ export function isMessagingStatusFresh() {
 
 /**
  * Was the current answer obtained by THIS page load (rather than carried over from
- * the previous page via sessionStorage)? Such an answer is newer than anything the
+ * the previous page via storage)? Such an answer is newer than anything the
  * server rendered into the page, so it wins over the server's view.
  */
 export function isMessagingStatusFromThisPage() {
