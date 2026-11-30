@@ -15,7 +15,8 @@ import { Heart, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePathname, useRouter } from "next/navigation";
 
-export default function Navbar() {
+// phoneHidden: a pushed page (lib/nav/pushed-pages) shows its own Back + title bar on phones instead.
+export default function Navbar({ phoneHidden = false }) {
   const { staysWishlist, experiencesWishlist, wishlists } = useWishlist();
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState(null);
@@ -45,7 +46,7 @@ export default function Navbar() {
       className={
         isSearchVisible
           ? "hidden md:block w-full bg-white z-[1002] font-poppins border-b px-4 md:px-6"
-          : "fixed inset-x-0 top-0 bg-white z-[1002] font-poppins border-b px-4 md:px-6"
+          : `fixed inset-x-0 top-0 bg-white z-[1002] font-poppins border-b px-4 md:px-6${phoneHidden ? " hidden md:block" : ""}`
       }
     >
       {/* md+: 3-column grid (1fr | pill | 1fr). The pill gets its natural width

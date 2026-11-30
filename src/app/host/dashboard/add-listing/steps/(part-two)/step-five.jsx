@@ -28,7 +28,7 @@ export function PropertyTiming({ updateFormData, formData }) {
   const numbersList = Array.from({ length: 11 }, (_, i) => i + 1);
   return (
     <div className=" max-w-4xl mx-auto p-6 md:min-h-screen md:bg-background">
-      <main className="container max-w-3xl mx-auto py-12">
+      <div className="container max-w-3xl mx-auto py-12">
         <TextReveal>
           <h3 className="text-xl md:text-2xl mb-8 font-bricolage text-absoluteDark font-semibold">
             Decide Check-in and Check-out time
@@ -122,7 +122,7 @@ export function PropertyTiming({ updateFormData, formData }) {
             </div>
           </Card>
         </TextReveal>
-      </main>
+      </div>
     </div>
   );
 }

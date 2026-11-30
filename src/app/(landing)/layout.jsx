@@ -9,6 +9,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Toaster } from "sonner";
 import FilterModal from "@/components/ui/modal";
 import { PriceNavigation } from "@/components/ui/price-navigation";
+import { GuestPhoneBar } from "@/components/nav/guest-phone-bar";
+import { pushedPage } from "@/lib/nav/pushed-pages";
 import { usePathname } from "next/navigation";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
@@ -26,6 +28,9 @@ export default function Layout({ children }) {
 
   // Checkout: no tab bar on phones (Airbnb's too), one tap away from leaving a payment.
   const isCheckout = pathname.startsWith("/book/");
+  // A page opened from a tab (Personal information, Help pages, Legal, Trip details…): on phones
+  // Back + title on top and no tab bar, like a pushed screen in Airbnb's app (lib/nav/pushed-pages).
+  const pushed = pushedPage(pathname);
   const mainPage = pathname == "/";
   const isFilter = pathname.startsWith("/filter");
   const isLocation = pathname.startsWith("/location/");
@@ -42,8 +47,9 @@ export default function Layout({ children }) {
               <Navbar />
             ) : null
           ) : (
-            <Oldbar />
+            <Oldbar phoneHidden={!!pushed} />
           )}
+          {pushed ? <GuestPhoneBar title={pushed.title} parent={pushed.parent} /> : null}
           {/* Stay pages on phones: the photos start at the top under the page's
               own Back / Share (components/stay/stay-hero), like Airbnb's listing
               page, so CSS hides this header while a hero is on the page
@@ -62,7 +68,7 @@ export default function Layout({ children }) {
           <FilterModal isOpen={modalFilter} onClose={closeModal} />
           <FooterWrapper />
           {/* no price / Reserve bar on a stay that is not publicly bookable */}
-          {isCheckout ? null : !isStayDetailPage ? <BottomNavigation /> : stayBookable ? <PriceNavigation /> : null}
+          {isCheckout || pushed ? null : !isStayDetailPage ? <BottomNavigation /> : stayBookable ? <PriceNavigation /> : null}
         </div>
       </div>
     </>

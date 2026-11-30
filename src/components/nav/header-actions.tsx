@@ -38,7 +38,8 @@ export default function HeaderActions({ showBecomeHost = false, className }: { s
       </>
     );
   }
-  return user ? signedIn(className) : signedOut(className);
+  // msg-only also after hydration: a stored "off" hides it until the lookup agrees (no flash)
+  return user ? signedIn(className, "msg-only") : signedOut(className);
 
   function signedIn(navClassName?: string, messagesClassName?: string) {
     return (
