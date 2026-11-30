@@ -319,6 +319,7 @@ export default function AccountInfo() {
   };
 
   const startEdit = (row) => {
+    if (photoBusy) return; // the save sends the photo URL too: wait for the new one
     beforeEdit.current = profileData;
     setRowError("");
     setContactRefusal(null);
@@ -351,6 +352,7 @@ export default function AccountInfo() {
   };
 
   const saveRow = async () => {
+    if (saving || photoBusy) return; // Enter in the phone field skips the disabled Save button
     const problem = rowProblem(editing);
     if (problem) {
       setRowError(problem);
@@ -387,6 +389,13 @@ export default function AccountInfo() {
           // Keep what was typed; say what to remove and where, and mark the field.
           setContactRefusal(refusal);
           toast.error(refusal.toast, { duration: 9000 });
+          // The server checks the whole saved profile: older text in a row that is not open can refuse
+          // this save too. Say under the open row which one to fix (that row shows the full reason).
+          const refused = [...new Set((refusal.fields || []).map((f) => (String(f).startsWith("about") ? "About you" : String(f).startsWith("languages") ? "Languages" : null)).filter(Boolean))];
+          const openName = editing === "about" ? "About you" : editing === "languages" ? "Languages" : null;
+          const others = refused.filter((n) => n !== openName);
+          if (!refused.length) setRowError(refusal.message);
+          else if (others.length) setRowError(`${others.join(" and ")} ${others.length > 1 ? "have" : "has"} contact details, so your profile can't be saved yet. Remove them there first.`);
           return;
         }
         setRowError(
@@ -495,7 +504,8 @@ export default function AccountInfo() {
     .join(", ");
   const rowProps = (row) => ({
     editing: editing === row,
-    dimmed: !!editing && editing !== row,
+    // another row is open, or a photo is still uploading (a save sends the photo URL too)
+    dimmed: (!!editing && editing !== row) || (photoBusy && editing !== row),
     saving: saving && editing === row,
     error: editing === row ? rowError : "",
     onEdit: () => startEdit(row),
