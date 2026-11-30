@@ -42,6 +42,8 @@ export function UserDropdownMenu() {
         ]),
         { type: "separator" },
         { type: "link", label: "Account", href: "/account/personal-info" },
+        // last seen & online; a messaging setting, gone while messaging is off
+        { type: "link", label: "Privacy", href: "/account/privacy", className: "msg-only" },
         // md: the header has no room for the "Switch to travelling" link
         { type: "link", label: "Switch to travelling", href: "/", className: "lg:hidden" },
         { type: "separator" },
