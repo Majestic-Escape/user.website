@@ -58,9 +58,15 @@ export default function PrivacySettings() {
   const [loadFailure, setLoadFailure] = useState(null); // null, or the HTTP status of a failed load (0 = network)
   const [retrying, setRetrying] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState(null); // null | "busy" (too many changes) | "failed"
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    // set here too: React (dev, Strict Mode) runs this cleanup once before the real mount
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -84,7 +90,7 @@ export default function PrivacySettings() {
     const before = share;
     setShare(next); // the switch moves at once; put back if the save fails
     setSaving(true);
-    setSaveError(false);
+    setSaveError(null);
     try {
       const saved = await request({ sharePresence: next });
       if (alive.current) setShare(saved);
@@ -94,7 +100,7 @@ export default function PrivacySettings() {
       if (error.status === 401 || error.status === 403) {
         setLoadFailure(error.status);
       } else {
-        setSaveError(true);
+        setSaveError(error.status === 429 ? "busy" : "failed");
       }
     } finally {
       if (alive.current) setSaving(false);
@@ -166,7 +172,9 @@ export default function PrivacySettings() {
       </div>
       {saveError ? (
         <p role="alert" className="mt-3 text-sm text-red-700 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
-          Couldn&apos;t save that change. Check your connection and try again.
+          {saveError === "busy"
+            ? "That's a lot of changes in a row. Try again in a minute."
+            : "Couldn't save that change. Check your connection and try again."}
         </p>
       ) : null}
     </section>,

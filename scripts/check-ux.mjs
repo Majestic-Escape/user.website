@@ -358,6 +358,31 @@ check("presence: only the latest watch answer counts (a reset re-asks while one 
     assert.deepEqual(seen.at(-1), { userId: "h1", visible: true, online: true, at: ON.at });
   });
 });
+check("presence: 'not written yet' asks again on that person's first message only", () => {
+  withSocket((sm, fake) => {
+    const seen = [];
+    sm.watchPresence("c1", (s) => seen.push(s));
+    fake.asks()[0].cb(null, { success: true, userId: "h1", visible: false, pending: true });
+    assert.deepEqual(seen.at(-1), { userId: "h1", visible: false, pending: true });
+    fake.fire("message:new", { conversationId: "c1", message: { senderId: "g1" } });
+    fake.fire("message:new", { conversationId: "c2", message: { senderId: "h1" } });
+    assert.equal(fake.asks().length, 1, "the watcher's own message / another thread: no new question");
+    fake.fire("message:new", { conversationId: "c1", message: { senderId: "h1" } });
+    assert.equal(fake.asks().length, 2, "their first message: ask again");
+    fake.asks()[1].cb(null, ON);
+    assert.deepEqual(seen.at(-1), { userId: "h1", visible: true, online: true, at: ON.at });
+    fake.fire("message:new", { conversationId: "c1", message: { senderId: "h1" } });
+    assert.equal(fake.asks().length, 2, "visible now: messages ask nothing");
+  });
+});
+check("presence: a private answer is not re-asked on messages", () => {
+  withSocket((sm, fake) => {
+    sm.watchPresence("c1", () => {});
+    fake.asks()[0].cb(null, { success: true, userId: "h1", visible: false });
+    fake.fire("message:new", { conversationId: "c1", message: { senderId: "h1" } });
+    assert.equal(fake.asks().length, 1);
+  });
+});
 check("presence: a switched-away watch ignores its answer; unwatch only for the current one", () => {
   withSocket((sm, fake) => {
     const a = [];

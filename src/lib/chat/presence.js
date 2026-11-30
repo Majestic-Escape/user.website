@@ -38,7 +38,8 @@ export function formatLastSeen(at, now = new Date(), locale = undefined) {
 export function applyPresence(cur, msg, { ack = false } = {}) {
   if (ack) {
     if (!msg || msg.success !== true) return null;
-    if (msg.visible !== true) return { userId: msg.userId ?? null, visible: false };
+    // pending: only because they have not written here yet (asked again on their first message)
+    if (msg.visible !== true) return { userId: msg.userId ?? null, visible: false, ...(msg.pending === true ? { pending: true } : {}) };
     return { userId: msg.userId ?? null, visible: true, online: msg.online === true, at: msg.at ?? null };
   }
   if (!msg || !cur || cur.visible !== true || msg.visible !== true || msg.userId !== cur.userId) return cur;

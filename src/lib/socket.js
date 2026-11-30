@@ -49,6 +49,7 @@ class SocketManager {
     this._onMessagingDisabled = this._onMessagingDisabled.bind(this);
     this._onPresenceUpdate = this._onPresenceUpdate.bind(this);
     this._onPresenceReset = this._onPresenceReset.bind(this);
+    this._onMessageForPresence = this._onMessageForPresence.bind(this);
   }
 
   /**
@@ -71,6 +72,19 @@ class SocketManager {
     }
     if (!has("presence:update", this._onPresenceUpdate)) this.socket.on("presence:update", this._onPresenceUpdate);
     if (!has("presence:reset", this._onPresenceReset)) this.socket.on("presence:reset", this._onPresenceReset);
+    if (!has("message:new", this._onMessageForPresence)) this.socket.on("message:new", this._onMessageForPresence);
+  }
+
+  /**
+   * The server shows someone's status only to people they wrote to ("pending"
+   * until then): their first message in the open thread is the moment to ask
+   * again. Nothing else here reacts to messages.
+   */
+  _onMessageForPresence(data) {
+    const watch = this.presenceWatch;
+    const state = watch?.state;
+    if (!state?.pending || data?.conversationId !== watch.conversationId || data?.message?.senderId !== state.userId) return;
+    this._askPresence();
   }
 
   /**
