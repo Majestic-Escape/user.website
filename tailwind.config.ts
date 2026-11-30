@@ -18,9 +18,12 @@ export default {
         desktop: { min: "1200px" }, // ≥1200px
         bdesktop: { min: "1920px" },
       },
+      // a generic fallback after the web font: while a weight is still loading (slow network) or cannot
+      // load (offline), text shows in the phone's own sans-serif instead of the browser's default serif
+      // (globals.css sets --font-poppins to a bare "poppins")
       fontFamily: {
-        bricolage: ["var(--font-bricolage)"],
-        poppins: ["var(--font-poppins)"],
+        bricolage: ["var(--font-bricolage)", "system-ui", "sans-serif"],
+        poppins: ["var(--font-poppins)", "system-ui", "sans-serif"],
       },
       colors: {
         background: "hsl(var(--background))",

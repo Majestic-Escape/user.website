@@ -314,6 +314,12 @@ check("pushed pages: Back + title on phones for pages opened from a tab; tabs st
   }
 });
 
+check("web fonts fall back to a sans-serif (a weight not loaded yet / offline is never the default serif)", () => {
+  const tw = readFileSync(join(root, "tailwind.config.ts"), "utf8");
+  assert.match(tw, /bricolage: \["var\(--font-bricolage\)", "system-ui", "sans-serif"\]/);
+  assert.match(tw, /poppins: \["var\(--font-poppins\)", "system-ui", "sans-serif"\]/);
+});
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exit(1);
