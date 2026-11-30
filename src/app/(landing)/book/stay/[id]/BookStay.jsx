@@ -1089,7 +1089,8 @@ function BookPageContent() {
               );
               // the summary's fallback headline while the booking can't be read
               summaryParams.set("instant", verify?.lateCaptureKind === "extra" ? (property?.bookingType?.manual ? "false" : "true") : "closed");
-              router.push(`/booking-summary?${summaryParams.toString()}`);
+              // replace, not push: the paid checkout must not be one Back away (see below)
+              replaceTo(router, `/booking-summary?${summaryParams.toString()}`);
               return;
             }
             if (verify?.booking?.needsAttention) {
