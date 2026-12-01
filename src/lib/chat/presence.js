@@ -16,12 +16,13 @@ export function formatLastSeen(at, now = new Date(), locale = undefined) {
   if (at === null || at === undefined || at === "") return null;
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return null;
-  const time = d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", hour12: true });
+  // "at 11:45 pm" is joined by no-break spaces: a narrow phone wraps the line before it, never inside the time
+  const atTime = `at\u00a0${d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s/g, "\u00a0")}`;
   const days = Math.round((startOfDay(now) - startOfDay(d)) / DAY_MS);
-  if (days <= 0) return `Last seen today at ${time}`;
-  if (days === 1) return `Last seen yesterday at ${time}`;
+  if (days <= 0) return `Last seen today ${atTime}`;
+  if (days === 1) return `Last seen yesterday ${atTime}`;
   if (d.getFullYear() === now.getFullYear()) {
-    return `Last seen ${d.toLocaleDateString(locale, { day: "numeric", month: "short" })} at ${time}`;
+    return `Last seen ${d.toLocaleDateString(locale, { day: "numeric", month: "short" })} ${atTime}`;
   }
   return `Last seen ${d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}`;
 }
