@@ -1415,7 +1415,7 @@ export default function HostInboxPage() {
               typing={isTyping}
               presence={guestPresence}
               fallback="Property Enquiry · Guest"
-              className="text-sm"
+              className="text-xs lg:text-sm"
             />
           </div>
           <Button

@@ -41,7 +41,8 @@ export function PresenceSubtitle({ typing, presence, fallback, className }) {
   }
 
   return (
-    <p className={cn("truncate", className, tone)} data-presence={state}>
+    // under 360 px the longest line ("Last seen yesterday at 11:45 pm") cannot fit: wrap rather than cut the time
+    <p className={cn("truncate [@media(max-width:359px)]:whitespace-normal", className, tone)} data-presence={state}>
       <span key={text} className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
         {text}
       </span>
