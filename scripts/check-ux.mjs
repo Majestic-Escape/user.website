@@ -291,15 +291,22 @@ console.log("chat presence");
 check("last seen reads like WhatsApp: today, yesterday, date this year, date and year before", () => {
   const now = new Date(2026, 11, 1, 10, 0); // 1 Dec 2026, 10:00 local
   const L = (d) => PR.formatLastSeen(d, now, "en-IN");
-  assert.equal(L(new Date(2026, 11, 1, 9, 5)), "Last seen today at 9:05 am");
-  assert.equal(L(new Date(2026, 11, 1, 0, 0)), "Last seen today at 12:00 am");
-  assert.equal(L(new Date(2026, 10, 30, 23, 59)), "Last seen yesterday at 11:59 pm");
-  assert.equal(L(new Date(2026, 10, 30, 0, 1).toISOString()), "Last seen yesterday at 12:01 am", "ISO string from the server");
-  assert.equal(L(new Date(2026, 10, 27, 21, 5)), "Last seen 27 Nov at 9:05 pm");
-  assert.equal(L(new Date(2026, 0, 1, 8, 0)), "Last seen 1 Jan at 8:00 am");
+  assert.equal(L(new Date(2026, 11, 1, 9, 5)), "Last seen today at\u00a09:05\u00a0am");
+  assert.equal(L(new Date(2026, 11, 1, 0, 0)), "Last seen today at\u00a012:00\u00a0am");
+  assert.equal(L(new Date(2026, 10, 30, 23, 59)), "Last seen yesterday at\u00a011:59\u00a0pm");
+  assert.equal(L(new Date(2026, 10, 30, 0, 1).toISOString()), "Last seen yesterday at\u00a012:01\u00a0am", "ISO string from the server");
+  assert.equal(L(new Date(2026, 10, 27, 21, 5)), "Last seen 27 Nov at\u00a09:05\u00a0pm");
+  assert.equal(L(new Date(2026, 0, 1, 8, 0)), "Last seen 1 Jan at\u00a08:00\u00a0am");
   assert.equal(L(new Date(2025, 11, 31, 23, 59)), "Last seen 31 Dec 2025");
-  assert.equal(L(new Date(2026, 11, 1, 10, 3)), "Last seen today at 10:03 am", "a little ahead (clock skew) is today");
+  assert.equal(L(new Date(2026, 11, 1, 10, 3)), "Last seen today at\u00a010:03\u00a0am", "a little ahead (clock skew) is today");
   for (const bad of [null, undefined, "", "not a date", NaN]) assert.equal(L(bad), null, String(bad));
+});
+check("a narrow phone wraps the line before \"at <time>\", never inside the time", () => {
+  const now = new Date(2026, 11, 1, 10, 0);
+  for (const d of [new Date(2026, 11, 1, 9, 5), new Date(2026, 10, 30, 23, 59), new Date(2026, 10, 27, 21, 5)]) {
+    const words = PR.formatLastSeen(d, now, "en-IN").split(" ");
+    assert.match(words[words.length - 1], /^at\u00a0\d{1,2}:\d{2}\u00a0(am|pm)$/, words.join("|"));
+  }
 });
 check("a watch answer replaces what is shown; a failed or missing answer means unknown", () => {
   const was = { userId: "u1", visible: true, online: true, at: "2026-12-01T04:00:00.000Z" };
