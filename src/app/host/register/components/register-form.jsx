@@ -139,6 +139,11 @@ export default function RegisterPage() {
           case "INVALID_OTP":
             toast.error("Invalid OTP, please try again");
             break;
+          case "OTP_COOLDOWN":
+          case "TOO_MANY_REQUESTS":
+            // the server says how long to wait (sign-in code limits)
+            toast.error(errorData.message || "Please wait a minute before asking for another code.");
+            break;
           default:
             toast.error("Couldn't send OTP, please try again");
         }
@@ -255,6 +260,10 @@ export default function RegisterPage() {
 
       case 500:
         toast.error("An unexpected error occurred. Please try again later.");
+        break;
+
+      case 429:
+        toast.error(errorData?.message || "Too many attempts. Please try again later.");
         break;
 
       default:

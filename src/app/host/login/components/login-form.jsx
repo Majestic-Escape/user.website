@@ -102,6 +102,11 @@ export default function LoginForm() {
           case "USER_NOT_FOUND":
             toast.error("You are not registered, please register first");
             break;
+          case "OTP_COOLDOWN":
+          case "TOO_MANY_REQUESTS":
+            // the server says how long to wait (sign-in code limits)
+            toast.error(errorData.message || "Please wait a minute before asking for another code.");
+            break;
           default:
             toast.error("Couldn't send OTP, please try again");
         }
@@ -219,6 +224,10 @@ export default function LoginForm() {
 
       case 500:
         toast.error("An unexpected error occurred. Please try again later.");
+        break;
+
+      case 429:
+        toast.error(errorData?.message || "Too many attempts. Please try again later.");
         break;
 
       default:
