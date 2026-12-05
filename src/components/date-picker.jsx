@@ -14,8 +14,9 @@ import { cn } from "@/lib/utils"
  * @param {() => void} [props.onClose]
  * @param {{ from?: Date, to?: Date } | undefined} [props.initialDates]
  * @param {number} [props.numberOfMonths]
+ * @param {React.ElementType} [props.titleAs] what renders the heading (a dialog passes its Title)
  */
-export function DatePicker({ onSelect, onClose, initialDates = undefined, numberOfMonths = 1 }) {
+export function DatePicker({ onSelect, onClose, initialDates = undefined, numberOfMonths = 1, titleAs: Title = "h2" }) {
   const [range, setRange] = React.useState({ from: initialDates?.from, to: initialDates?.to })
 
   const hasFullRange = Boolean(range.from && range.to)
@@ -24,7 +25,7 @@ export function DatePicker({ onSelect, onClose, initialDates = undefined, number
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-semibold text-absoluteDark">When&apos;s your trip?</h2>
+        <Title className="text-xl font-semibold text-absoluteDark">When&apos;s your trip?</Title>
         {onClose && (
           <button type="button" onClick={onClose} className={cn(closeButtonCls, "-mr-2")} aria-label="Close date picker">
             <X className="h-5 w-5" aria-hidden="true" />
