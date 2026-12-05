@@ -13,7 +13,7 @@
 // Sources are transpiled in memory; a Map-backed localStorage stands in.
 //
 // Usage: node scripts/check-ux.mjs   (npm run check:ux)
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -470,6 +470,28 @@ check("web fonts fall back to a sans-serif (a weight not loaded yet / offline is
   const tw = readFileSync(join(root, "tailwind.config.ts"), "utf8");
   assert.match(tw, /bricolage: \["var\(--font-bricolage\)", "system-ui", "sans-serif"\]/);
   assert.match(tw, /poppins: \["var\(--font-poppins\)", "system-ui", "sans-serif"\]/);
+});
+
+check("no Airbnb black accents: fills, selected states and outlines use the brand green", () => {
+  // owner 2026-12-05: "go with green, retire airbnb black". Scrims (bg-black bg-opacity-*, bg-black/NN),
+  // the photo viewer, the phone-notch drawing, text-field focus and the dark "You're offline" note stay.
+  const allowed = /photo-lightbox|chat-simulator|nav-feedback|search-sheet|guest-picker|stays-navbar-main|stay copy/;
+  const black = /(^|[\s"'`:])(?:bg|border|ring)-(?:black|absoluteDark|gray-[89]00)(?![\w/-])/;
+  const bad = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(jsx?|tsx?)$/.test(e.name) && !allowed.test(p))
+        readFileSync(p, "utf8").split("\n").forEach((line, i) => {
+          if (/bg-opacity|focus(-visible|-within)?:(border|ring)-/.test(line) && !/(^|[\s"'`])bg-(black|absoluteDark)(?![\w/-])[^"'`]*text-white/.test(line)) return;
+          if (black.test(line) && !/^\s*(\/\/|\*|\{\/\*)/.test(line)) bad.push(`${p.slice(root.length + 1)}:${i + 1}`);
+        });
+    }
+  };
+  walk(join(root, "src"));
+  // printable host analytics / revenue invoice boxes are table borders, not accents
+  assert.deepEqual(bad.filter((b) => !/(analytics|revenue)[\\/]page\.jsx/.test(b)), []);
 });
 
 if (failures) {

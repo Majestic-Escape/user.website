@@ -105,7 +105,7 @@ export default function ProtectedRoute({ children, optimistic = false }: Protect
     return (
       <div className="flex items-center justify-center h-screen" role="status" aria-busy="true">
         <span className="sr-only">Checking your session…</span>
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primaryGreen"></div>
       </div>
     )
   }

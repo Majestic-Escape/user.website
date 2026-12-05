@@ -94,7 +94,7 @@ export function Avatar({ name, src }: { name: string; src?: string }) {
     // eslint-disable-next-line @next/next/no-img-element -- profile photos come from the account, any host
     <img src={src} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
   ) : (
-    <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-absoluteDark text-xl font-semibold text-white">
+    <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primaryGreen text-xl font-semibold text-white">
       {initial || <User className="h-6 w-6" />}
     </span>
   );

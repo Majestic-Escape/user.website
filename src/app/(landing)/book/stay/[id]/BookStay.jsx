@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import MediaImage, { PHOTO_PLACEHOLDER } from "@/components/ui/media-image";
 import dynamic from "next/dynamic";
-import { chipCls, darkButtonCls, textButtonCls } from "@/components/booking/styles";
+import { chipCls, saveButtonCls, textButtonCls } from "@/components/booking/styles";
 import { SummaryRow } from "@/components/booking/summary-row";
 import { bookingGuestSummary } from "@/lib/booking/guests";
 import { bookedSet, dayKey, formatStayRange, nightsOf, nightsText } from "@/lib/booking/stay-dates";
@@ -1479,7 +1479,7 @@ function BookPageContent() {
             <button type="button" className={textButtonCls} onClick={() => setGuestsOpen(false)}>
               Cancel
             </button>
-            <button type="button" className={darkButtonCls} onClick={() => applyStay({ guests: draftGuests })}>
+            <button type="button" className={saveButtonCls} onClick={() => applyStay({ guests: draftGuests })}>
               Save
             </button>
           </div>

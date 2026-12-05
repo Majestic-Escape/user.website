@@ -345,7 +345,7 @@ export default function FilterModal({ isOpen, onClose }: { isOpen: boolean; onCl
                   {t === "search" ? <Search className="h-4 w-4" aria-hidden="true" /> : <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
                   {t === "search" ? "Search" : "Filters"}
                   {t === "filters" && filterCount > 0 ? (
-                    <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-absoluteDark px-1.5 text-[11px] font-semibold leading-none text-white">
+                    <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primaryGreen px-1.5 text-[11px] font-semibold leading-none text-white">
                       {filterCount}
                     </span>
                   ) : null}
@@ -373,7 +373,7 @@ export default function FilterModal({ isOpen, onClose }: { isOpen: boolean; onCl
                   onClick={() => setOpenDestination(true)}
                   aria-haspopup="dialog"
                   aria-expanded={openDestination}
-                  className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-gray-300 px-4 text-left transition-colors hover:border-absoluteDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+                  className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-gray-300 px-4 text-left transition-colors hover:border-primaryGreen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
                 >
                   {searchTerm ? <MapPin className="h-5 w-5 shrink-0 text-primaryGreen" aria-hidden="true" /> : <Search className="h-5 w-5 shrink-0 text-absoluteDark" aria-hidden="true" />}
                   <span className={cn("min-w-0 flex-1 truncate text-base", searchTerm ? "font-medium text-absoluteDark" : "text-stone")}>{searchTerm || "Search destinations"}</span>
@@ -394,7 +394,7 @@ export default function FilterModal({ isOpen, onClose }: { isOpen: boolean; onCl
                     <button
                       type="button"
                       onClick={() => setStep("when")}
-                      className="min-h-[44px] rounded-full bg-absoluteDark px-6 text-sm font-semibold text-white transition-transform active:scale-95 motion-reduce:active:scale-100"
+                      className="min-h-[44px] rounded-full bg-primaryGreen px-6 text-sm font-semibold text-white transition-[background-color,transform] [@media(hover:hover)]:hover:bg-brightGreen active:scale-95 motion-reduce:active:scale-100"
                     >
                       Next
                     </button>
@@ -426,7 +426,7 @@ export default function FilterModal({ isOpen, onClose }: { isOpen: boolean; onCl
                   <button
                     type="button"
                     onClick={() => setStep("who")}
-                    className="min-h-[44px] rounded-full bg-absoluteDark px-6 text-sm font-semibold text-white transition-transform active:scale-95 motion-reduce:active:scale-100"
+                    className="min-h-[44px] rounded-full bg-primaryGreen px-6 text-sm font-semibold text-white transition-[background-color,transform] [@media(hover:hover)]:hover:bg-brightGreen active:scale-95 motion-reduce:active:scale-100"
                   >
                     Next
                   </button>

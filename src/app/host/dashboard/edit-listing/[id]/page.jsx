@@ -324,7 +324,7 @@ export default function EditListing({ params }) {
           <div className="gap-x-4 flex">
             <Button
               onClick={handleSaveAndExit}
-              className="bg-gray-100 hover:bg-gray-200 text-sm text-absoluteDark border-absoluteDark border py-2 px-4 rounded-3xl"
+              className="bg-gray-100 hover:bg-gray-200 text-sm text-absoluteDark border-primaryGreen border py-2 px-4 rounded-3xl"
             >
               Save & Exit
             </Button>
@@ -343,7 +343,7 @@ export default function EditListing({ params }) {
         <StepProgressLine currentStep={currentStep} totalSteps={editSteps.length} />
         <div className="container max-w-7xl mx-auto px-4 flex justify-between items-center">
           <Button
-            className="h-12 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"
+            className="h-12 px-6 bg-gray-100 border-primaryGreen border text-absoluteDark font-normal rounded-3xl"
             onClick={handlePrevious}
             disabled={currentStep === 0}
             variant="ghost"

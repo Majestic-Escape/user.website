@@ -90,7 +90,7 @@ export default function FilterStaysBar({
       <>
         {" "}
         <button
-          className=" py-2.5 px-4 ring-1 ring-lightGray text-absoluteDark rounded-full hover:ring-absoluteDark transition-all duration-300 text-sm font-medium flex items-center justify-center gap-2"
+          className=" py-2.5 px-4 ring-1 ring-lightGray text-absoluteDark rounded-full hover:ring-primaryGreen transition-all duration-300 text-sm font-medium flex items-center justify-center gap-2"
           onClick={() => {
             setModalFilter(true);
           }}
@@ -102,7 +102,7 @@ export default function FilterStaysBar({
         {!showFilterIcon && !resetClicked ? (
           <button
             title="Reset Filter"
-            className=" py-2.5 px-4 ring-1 ring-lightGray text-absoluteDark rounded-full hover:ring-absoluteDark transition-all duration-300 text-sm font-medium flex items-center justify-center gap-2"
+            className=" py-2.5 px-4 ring-1 ring-lightGray text-absoluteDark rounded-full hover:ring-primaryGreen transition-all duration-300 text-sm font-medium flex items-center justify-center gap-2"
             onClick={() => {
               sessionStorage.setItem(
                 "searchFilters",
@@ -245,7 +245,7 @@ lg:no-scrollbar"
           } flex items-center px-3 py-3 gap-x-2   bg-gray-50 ring-1 rounded-full`}
         >
           <button
-            className={`w-12 h-5 hover:ring-absoluteDark transition-all  flex items-center rounded-full p-1  duration-300 ${
+            className={`w-12 h-5 hover:ring-primaryGreen transition-all  flex items-center rounded-full p-1  duration-300 ${
               includeTaxes
                 ? "bg-primaryGreen justify-end"
                 : "bg-solidGray justify-start border-primaryGreen"

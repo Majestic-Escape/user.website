@@ -105,7 +105,7 @@ const rowLinkCls =
 const fieldCls =
   "h-[48px] w-full rounded-lg border border-gray-300 bg-white px-3 text-base text-absoluteDark placeholder:text-stone focus-visible:border-absoluteDark focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-absoluteDark";
 const saveCls =
-  "mt-5 inline-flex h-[48px] min-w-[112px] items-center justify-center rounded-lg bg-absoluteDark px-6 font-bricolage text-base font-semibold text-white transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-black active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-80 motion-reduce:active:scale-100";
+  "mt-5 inline-flex h-[48px] min-w-[112px] items-center justify-center rounded-lg bg-primaryGreen px-6 font-bricolage text-base font-semibold text-white transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-brightGreen active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-80 motion-reduce:active:scale-100";
 
 function InfoRow({ id, label, value, children }) {
   return (
@@ -532,7 +532,7 @@ export default function AccountInfo() {
             // eslint-disable-next-line @next/next/no-img-element -- the account's own photo (Spaces CDN)
             <img src={avatarUrl} alt="" className={cn("h-full w-full object-cover transition-opacity duration-200", photoBusy && "opacity-50")} />
           ) : (
-            <span aria-hidden="true" className="flex h-full w-full items-center justify-center bg-absoluteDark text-3xl font-semibold text-white">
+            <span aria-hidden="true" className="flex h-full w-full items-center justify-center bg-primaryGreen text-3xl font-semibold text-white">
               {(profileData.firstName || profileData.email || "").trim().charAt(0).toUpperCase() || <UserRound className="h-8 w-8" />}
             </span>
           )}

@@ -424,7 +424,7 @@ export default function HostOnboarding() {
         {/* No inner px below 360: header p-4 + px-4 made "Back to Dashboard" wrap into "Save & Exit". */}
         <div className="container max-w-7xl mx-auto [@media(min-width:360px)]:px-4 flex justify-between items-center">
           <Link
-            className="px-6 py-2 border rounded-3xl border-black font-medium text-sm bg-gray-100 hover:bg-gray-200 transition-colors text-absoluteDark"
+            className="px-6 py-2 border rounded-3xl border-primaryGreen font-medium text-sm bg-gray-100 hover:bg-gray-200 transition-colors text-absoluteDark"
             href={"/host/dashboard"}
           >
             Back to Dashboard
@@ -433,7 +433,7 @@ export default function HostOnboarding() {
           <div className="gap-x-4 flex">
             <Button
               onClick={handleSaveAndExit}
-              className="bg-gray-100 hover:bg-gray-200 text-sm text-absoluteDark border-absoluteDark border py-2 px-4 rounded-3xl"
+              className="bg-gray-100 hover:bg-gray-200 text-sm text-absoluteDark border-primaryGreen border py-2 px-4 rounded-3xl"
             >
               Save & Exit
             </Button>
@@ -452,7 +452,7 @@ export default function HostOnboarding() {
         <StepProgressLine currentStep={currentStep} totalSteps={steps?.length} />
         <div className="container max-w-7xl mx-auto px-4 flex justify-between items-center">
           <Button
-            className="h-12 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"
+            className="h-12 px-6 bg-gray-100 border-primaryGreen border text-absoluteDark font-normal rounded-3xl"
             onClick={handlePrevious}
             disabled={currentStep === 0}
             variant="ghost"

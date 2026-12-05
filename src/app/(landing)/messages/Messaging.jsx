@@ -1490,7 +1490,7 @@ export default function MessagesPage() {
             <p className="text-xs text-gray-500 mb-2">Host lets guests book instantly.</p>
             <Button
               variant="outline"
-              className="w-full h-9 text-sm border-gray-900 text-gray-900 hover:bg-gray-50"
+              className="w-full h-9 text-sm border-primaryGreen text-primaryGreen hover:bg-gray-50"
               onClick={() => router.push(`/stay/${selectedConversation.propertyId}`)}
             >
               Book now
@@ -1955,7 +1955,7 @@ export default function MessagesPage() {
                   
                   <div className="flex items-center gap-3">
                     <Avatar className="w-11 h-11">
-                      <AvatarFallback className="bg-gray-800 text-white">
+                      <AvatarFallback className="bg-primaryGreen text-white">
                         <User className="w-5 h-5" />
                       </AvatarFallback>
                     </Avatar>

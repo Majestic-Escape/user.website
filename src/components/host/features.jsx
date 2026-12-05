@@ -100,7 +100,7 @@ export default function Component() {
                       <span className="text-[15px] text-gray-900">
                         Clove Heritage
                       </span>
-                      <span className="rounded-full bg-black px-3 py-0.5 text-xs font-medium text-white">
+                      <span className="rounded-full bg-primaryGreen px-3 py-0.5 text-xs font-medium text-white">
                         Live
                       </span>
                     </div>
@@ -283,7 +283,7 @@ export default function Component() {
                   </div>
 
                   <div className="flex gap-x-2 mb-3 items-center">
-                    <span className="w-6 h-6 rounded-full flex justify-center items-center bg-absoluteDark">
+                    <span className="w-6 h-6 rounded-full flex justify-center items-center bg-primaryGreen">
                       <ArrowUp className="text-white size-4" />
                     </span>
                     <span className="text-sm font-light text-absoluteDark">

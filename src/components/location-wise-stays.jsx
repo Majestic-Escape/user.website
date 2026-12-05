@@ -288,7 +288,7 @@ const LocationWisestays = () => {
                 key={idx}
                 className={`w-3 h-3 rounded-full transition-colors duration-200 ${
                   Math.floor(currentIndex / itemsPerView) === idx
-                    ? "bg-gray-800"
+                    ? "bg-primaryGreen"
                     : "bg-gray-300"
                 }`}
                 onClick={() => goTo(idx * itemsPerView)}

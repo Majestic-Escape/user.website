@@ -20,7 +20,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import StayCalendar from "@/components/search/stay-calendar";
 import dynamic from "next/dynamic";
 import GuestSteppers from "@/components/booking/guest-steppers";
-import { darkButtonCls, reservePillCls, textButtonCls } from "@/components/booking/styles";
+import { saveButtonCls, reservePillCls, textButtonCls } from "@/components/booking/styles";
 import { bookingGuestSummary, type BookingGuestKey, type BookingGuests } from "@/lib/booking/guests";
 import { useAuth } from "@/contexts/AuthContext";
 import { checkoutPathFor } from "@/lib/auth-return";
@@ -219,13 +219,13 @@ function CardCalendarContent({
 }
 
 // A field of the card's group (CHECK-IN / CHECK-OUT / GUESTS): the active one
-// gets a dark ring, like Airbnb's.
+// gets a brand-green ring.
 const fieldCls = (extra: string, active: boolean) =>
   cn(
     // narrow tablet cards (768–1023 px): a little less padding so CHECK-OUT stays on one line
     "relative block min-h-[56px] w-full px-3 pb-2 pt-2.5 text-left outline-none transition-[background-color,box-shadow] duration-150 [@media(max-width:1023px)]:px-2.5",
     "[@media(hover:hover)]:hover:bg-gray-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaryGreen",
-    active && "z-10 bg-white ring-2 ring-inset ring-absoluteDark",
+    active && "z-10 bg-white ring-2 ring-inset ring-primaryGreen",
     extra,
   );
 const LABEL = "block whitespace-nowrap text-[10px] font-bold uppercase leading-3 tracking-[0.04em] text-absoluteDark";
@@ -532,7 +532,7 @@ export default function BookingWidget({
                 Clear dates
               </button>
               {/* Same Save as the phone dates sheet; picks here already apply, so it closes */}
-              <button type="button" className={darkButtonCls} disabled={!full || loading || clash} onClick={() => setCalendarOpen(false)}>
+              <button type="button" className={saveButtonCls} disabled={!full || loading || clash} onClick={() => setCalendarOpen(false)}>
                 Save
               </button>
             </div>

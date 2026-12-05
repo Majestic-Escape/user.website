@@ -44,7 +44,7 @@ export default function AccountMenu({ entries, label = "Account menu", initial }
           className="group inline-flex h-[44px] shrink-0 items-center gap-2.5 rounded-full border border-gray-200 bg-white pl-3.5 pr-1.5 text-absoluteDark outline-none transition-[box-shadow,transform] duration-200 [@media(hover:hover)]:hover:shadow-md active:scale-[0.97] data-[state=open]:shadow-md focus-visible:ring-2 focus-visible:ring-primaryGreen motion-reduce:active:scale-100"
         >
           <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
-          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-absoluteDark text-sm font-semibold text-white">
+          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-primaryGreen text-sm font-semibold text-white">
             {initial ? initial : <User className="h-[18px] w-[18px]" />}
           </span>
         </button>

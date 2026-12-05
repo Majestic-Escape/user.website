@@ -92,7 +92,7 @@ const chip = (on: boolean) =>
   cn(
     "inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-sm transition-[background-color,border-color,box-shadow,transform] duration-150",
     "active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2",
-    on ? "border-absoluteDark bg-gray-50 text-absoluteDark ring-1 ring-absoluteDark" : "border-gray-300 bg-white text-graphite [@media(hover:hover)]:hover:border-absoluteDark",
+    on ? "border-primaryGreen bg-[#f1f6ee] text-absoluteDark ring-1 ring-primaryGreen" : "border-gray-300 bg-white text-graphite [@media(hover:hover)]:hover:border-primaryGreen",
   );
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -131,7 +131,7 @@ function PriceInput({ label, value, plus, onCommit }: { label: string; value: nu
     if (Number.isFinite(n) && draft.trim() !== "") onCommit(n);
   };
   return (
-    <label className="flex min-w-0 flex-1 flex-col rounded-2xl border border-gray-300 px-4 py-2 transition-colors focus-within:border-absoluteDark focus-within:ring-1 focus-within:ring-absoluteDark">
+    <label className="flex min-w-0 flex-1 flex-col rounded-2xl border border-gray-300 px-4 py-2 transition-colors focus-within:border-primaryGreen focus-within:ring-1 focus-within:ring-absoluteDark">
       <span className="text-xs text-stone">{label}</span>
       <input
         inputMode="numeric"
@@ -167,7 +167,7 @@ function PriceRange() {
       <div className="relative mt-3 h-8 px-3">
         <div className="relative h-full">
           <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-gray-200" />
-          <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-absoluteDark" style={{ left: `${pct(lo)}%`, right: `${100 - pct(hi)}%` }} />
+          <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primaryGreen" style={{ left: `${pct(lo)}%`, right: `${100 - pct(hi)}%` }} />
           <input
             type="range"
             min={SLIDER_MIN}
@@ -316,7 +316,7 @@ export default function FilterPanel({ size = "md" }: { size?: "md" | "lg" }) {
                 className={cn(
                   "flex min-h-[88px] flex-col items-start justify-between gap-2 rounded-2xl border p-3 text-left text-sm transition-[border-color,box-shadow,transform] duration-150",
                   "active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2",
-                  on ? "border-absoluteDark bg-gray-50 ring-1 ring-absoluteDark" : "border-gray-300 [@media(hover:hover)]:hover:border-absoluteDark",
+                  on ? "border-primaryGreen bg-[#f1f6ee] ring-1 ring-primaryGreen" : "border-gray-300 [@media(hover:hover)]:hover:border-primaryGreen",
                 )}
               >
                 <Image width={32} height={32} src={p.icon} alt="" className="h-8 w-8 object-contain" />

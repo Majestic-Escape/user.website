@@ -44,7 +44,7 @@ export function FAQClient({ categories, faqs }: FAQClientProps) {
             variant={category.id === activeCategory ? "default" : "secondary"}
             className={`rounded-full px-4 py-2 text-sm border ${
               category.id === activeCategory 
-                ? "bg-black text-white border-black" 
+                ? "bg-primaryGreen text-white border-primaryGreen" 
                 : "bg-white text-[#6B7280] border-[#E5E7EB] hover:bg-[#F3F4F6]"
             }`}
             onClick={() => setActiveCategory(category.id)}

@@ -130,7 +130,7 @@ export function KycVerifiedState({ form, firstName }) {
       <header className="bg-white w-full z-50 top-0 fixed right-0 left-0 border-b border-b-gray-200 p-4">
         <div className="container max-w-7xl mx-auto px-4 flex justify-between items-center gap-3">
           <Link
-            className="px-6 py-2 border rounded-3xl border-black font-medium text-sm bg-gray-100 hover:bg-gray-200 transition-colors text-absoluteDark whitespace-nowrap"
+            className="px-6 py-2 border rounded-3xl border-primaryGreen font-medium text-sm bg-gray-100 hover:bg-gray-200 transition-colors text-absoluteDark whitespace-nowrap"
             href={"/host/dashboard"}
           >
             Back to Dashboard

@@ -29,7 +29,7 @@ function placeOf(address) {
 const primaryCta =
   "inline-flex min-h-[44px] items-center justify-center rounded-full bg-primaryGreen px-6 py-2.5 text-sm font-medium text-white transition hover:bg-brightGreen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2 active:scale-95 motion-reduce:active:scale-100";
 const secondaryCta =
-  "inline-flex min-h-[44px] items-center justify-center rounded-full border border-lightGray px-6 py-2.5 text-sm font-medium text-graphite transition hover:border-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2";
+  "inline-flex min-h-[44px] items-center justify-center rounded-full border border-lightGray px-6 py-2.5 text-sm font-medium text-graphite transition hover:border-primaryGreen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2";
 
 export default function StayUnavailable({ property, variant = "public" }) {
   const photo = Array.isArray(property?.photos) ? property.photos[0] : null;

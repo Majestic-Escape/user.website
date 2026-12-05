@@ -10,6 +10,7 @@ import { ArrowLeft, Send, Loader2, Clock, Home, MapPin, Calendar, ExternalLink, 
 import MediaImage from "@/components/ui/media-image";
 import Link from "next/link";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { DatePicker } from "@/components/date-picker";
 import { format, differenceInCalendarDays } from "date-fns";
 import { goToLogin } from "@/lib/auth-return";
@@ -949,8 +950,10 @@ export default function ContactHostPage() {
                 <div className="space-y-4">
                   <div className="flex justify-between items-center gap-3">
                     <span className="text-sm text-gray-600">Dates</span>
-                    <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-                      <PopoverTrigger asChild>
+                    {/* A centred dialog, not a popover: the card is sticky, so a popover at its dates
+                        row had no room above or below and its title went under the site header */}
+                    <DialogPrimitive.Root open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                      <DialogPrimitive.Trigger asChild>
                         {selectedDates ? (
                           <button className="flex items-center gap-1.5 text-sm font-medium text-gray-900 hover:text-primaryGreen group">
                             <span>{formatTripRange()}</span>
@@ -962,20 +965,27 @@ export default function ContactHostPage() {
                             Add dates for accurate pricing
                           </button>
                         )}
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto max-w-[95vw] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain p-4" align="end" sideOffset={6}>
-                        <DatePicker
-                          initialDates={selectedDates || undefined}
-                          onSelect={(dates) => {
-                            if (dates?.from && dates?.to) {
-                              setSelectedDates({ from: dates.from, to: dates.to });
-                              setDatePickerOpen(false);
-                            }
-                          }}
-                          onClose={() => setDatePickerOpen(false)}
-                        />
-                      </PopoverContent>
-                    </Popover>
+                      </DialogPrimitive.Trigger>
+                      <DialogPrimitive.Portal>
+                        <DialogPrimitive.Overlay className="fixed inset-0 z-[1004] bg-black/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:!animate-none" />
+                        <DialogPrimitive.Content
+                          aria-describedby={undefined}
+                          className="fixed left-1/2 top-1/2 z-[1005] max-h-[calc(100dvh-32px)] w-auto max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-[0_8px_28px_rgba(0,0,0,0.28)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 motion-reduce:!animate-none"
+                        >
+                          <DatePicker
+                            titleAs={DialogPrimitive.Title}
+                            initialDates={selectedDates || undefined}
+                            onSelect={(dates) => {
+                              if (dates?.from && dates?.to) {
+                                setSelectedDates({ from: dates.from, to: dates.to });
+                                setDatePickerOpen(false);
+                              }
+                            }}
+                            onClose={() => setDatePickerOpen(false)}
+                          />
+                        </DialogPrimitive.Content>
+                      </DialogPrimitive.Portal>
+                    </DialogPrimitive.Root>
                   </div>
                   {selectedDates && (
                     <div className="flex justify-end">

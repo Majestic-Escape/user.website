@@ -74,7 +74,7 @@ export function DiscountSettings({ updateFormData, formData }) {
               key={option.id}
               className={`cursor-pointer transition-colors ${
                 selectedDiscounts.has(option.id)
-                  ? "border-black border-2"
+                  ? "border-primaryGreen border-2"
                   : "hover:border-primary"
               }`}
               onClick={() => toggleDiscount(option.id)}
