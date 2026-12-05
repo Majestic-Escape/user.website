@@ -174,16 +174,16 @@ export default function StayCard({ property, includeTaxes, priority = false, dis
                       width={400}
                       height={400}
                       priority={priority && idx === 0}
-                      // Cards are 360 CSS px thumbnails. On 3× phones the 2×
-                      // candidate (w960, ~100 KB) is served instead of the exact
-                      // 1080–1290 px one (166–241 KB): measured at physical pixels
-                      // it still scores above what the optimizer served for cards
-                      // (828 px q70 upscaled 1.3×) on every fixture, and the
-                      // catalogue's LCP depends on the first card's bytes. The
-                      // stay-page hero keeps exact density (there the 2× pick
-                      // measured below today's). Browsers without resolution
-                      // conditions fall through to the exact entries.
-                      sizes="(min-resolution: 2.5dppx) and (max-width: 639px) 66.67vw, (-webkit-min-device-pixel-ratio: 2.5) and (max-width: 639px) 66.67vw, (max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 25vw, 310px"
+                      // sizes = the width the PHOTO is drawn at, not the card: the
+                      // box is square and object-cover, so a 3:2 photo is drawn
+                      // 1.5× the card width. Card widths come from the grid in
+                      // stays-properties.jsx (px-4 | sm:px-6, 2 cols, gap-6 |
+                      // lg:px-[72px], 4 cols, max-w-[1760px] → 386 px max).
+                      // 3× phones get 2× density (100vw = 1.5 × 66.67vw), enough
+                      // to look sharp and keeps the first card light for LCP.
+                      // The old hint (card width, 310 px max) sent w320 to 1920 px
+                      // screens: photos were drawn ~2× upscaled (soft).
+                      sizes="(min-resolution: 2.5dppx) and (max-width: 639px) 100vw, (-webkit-min-device-pixel-ratio: 2.5) and (max-width: 639px) 100vw, (max-width: 639px) 150vw, (max-width: 1023px) calc(75vw - 54px), (max-width: 1759px) calc(37.5vw - 81px), 580px"
                       alt={`${property?.title} - Image ${idx + 1}`}
                       className="aspect-square w-full h-auto object-cover object-center rounded-lg"
                       draggable={false}
