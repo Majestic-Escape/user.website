@@ -9,9 +9,13 @@ import ExperienceSection from "@/components/experiences/experience-section";
 import ExperienceSoulTraveling from "@/components/experiences/experience-soul-traveling";
 import { useEffect } from "react";
 import { MobileNavbar } from "@/components/stays-mobile-navbar";
+import { IS_PRODUCTION_SITE } from "@/lib/deploy-env";
 export default function Component() {
   return (
     <div>
+      {/* Facebook pixel: live only (dev and staging must not send events). */}
+      {IS_PRODUCTION_SITE && (
+      <>
       <Script
         id="fb-pixel"
         strategy="afterInteractive"
@@ -38,6 +42,8 @@ export default function Component() {
           src="https://www.facebook.com/tr?id=1097797528726098&ev=PageView&noscript=1"
         />
       </noscript>
+      </>
+      )}
       <MobileNavbar />
       <main>
         {/*className="pt-16"*/}
