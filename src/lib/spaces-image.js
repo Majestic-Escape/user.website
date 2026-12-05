@@ -30,7 +30,8 @@ const HOST_RE = /^([a-z0-9][a-z0-9-]*)\.([a-z0-9]+)(\.cdn)?\.digitaloceanspaces\
 const VARIANT_PATH_RE = /^(.+)\/v[0-9]+\/w[0-9]{2,4}\.(?:webp|avif)$/;
 
 // The rollback switch: NEXT_PUBLIC_IMAGE_VARIANTS=off puts every media image
-// back on the default next/image path (Vercel optimizer) at the next build.
+// back on the default next/image path (our servers' /_next/image; next.config.ts
+// lets it fetch our bucket only then) at the next build.
 export const VARIANTS_ENABLED = process.env.NEXT_PUBLIC_IMAGE_VARIANTS !== "off";
 
 /**

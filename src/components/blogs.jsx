@@ -10,28 +10,28 @@ import SubHeading from "@/components/ui/sub-heading";
 const blogPosts = [
   {
     path: "top-5-reasons-why-homestays-are-better-than-hotels",
-    image: "/images/sada-fort-karnataka.png?height=220&width=320",
+    image: "/images/sada-fort-karnataka.png",
     category: "Stays",
     title: "Top 5 Reasons Why Homestays Are Better Than Hotels",
     date: "October 21, 2024",
   },
   {
     path: "how-to-plan-a-budget-trip-without-compromising-comfort",
-    image: "/images/img1.png?height=220&width=320",
+    image: "/images/img1.png",
     category: "Adventure",
     title: "How to Plan a Budget Trip Without Compromising Comfort",
     date: "October 20, 2024",
   },
   {
     path: "how-to-choose-the-perfect-homestay-for-your-family-trip",
-    image: "/images/white_water_rafting.png?height=220&width=320",
+    image: "/images/white_water_rafting.png",
     category: "Adventure",
     title: "How to Choose the Perfect Homestay for your Family Trip",
     date: "October 19, 2024",
   },
   {
     path: "spice-of-life-a-culinary-journey-through-goan-cuisine",
-    image: "/images/Fish-curry.jpg?height=220&width=320",
+    image: "/images/Fish-curry.jpg",
     category: "Food",
     title: "Spice of Life: A Culinary Journey Through Goan Cuisine",
     date: "October 18, 2024",

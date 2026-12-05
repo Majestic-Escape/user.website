@@ -118,7 +118,7 @@ export default function HostMembershipPage() {
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center">
           <Image
-            src="/logo.png?height=40&width=40"
+            src="/logo.png"
             alt="Majestic Escape Logo"
             width={40}
             height={40}
