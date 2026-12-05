@@ -452,7 +452,7 @@ export default function HostOnboarding() {
         <StepProgressLine currentStep={currentStep} totalSteps={steps?.length} />
         <div className="container max-w-7xl mx-auto px-4 flex justify-between items-center">
           <Button
-            className="py-5 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"
+            className="h-12 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"
             onClick={handlePrevious}
             disabled={currentStep === 0}
             variant="ghost"
@@ -462,7 +462,7 @@ export default function HostOnboarding() {
           {currentStep === steps?.length - 1 ? (
             <Button
               onClick={() => handleSubmit(id)}
-              className="bg-primaryGreen rounded-3xl hover:bg-brightGreen py-5 px-6 h-12 text-white"
+              className="bg-primaryGreen rounded-3xl hover:bg-brightGreen h-12 px-6 text-white"
             >
               Publish
             </Button>
