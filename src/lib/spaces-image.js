@@ -23,6 +23,12 @@
 export const VARIANT_SET = "v1";
 export const VARIANT_WIDTHS = [160, 320, 640, 960, 1280, 1600, 1920, 2560, 3840];
 export const MEDIA_HOST = "media.majesticescape.in";
+// Dev and staging keep their uploads in their own bucket, served from NEXT_PUBLIC_MEDIA_HOST, while their
+// seeded listings still show live photos from MEDIA_HOST. Unset on live: nothing changes there.
+const ENV_MEDIA_HOST = (process.env.NEXT_PUBLIC_MEDIA_HOST || "").trim().toLowerCase();
+export const MEDIA_HOSTS = ENV_MEDIA_HOST && ENV_MEDIA_HOST !== MEDIA_HOST ? [MEDIA_HOST, ENV_MEDIA_HOST] : [MEDIA_HOST];
+/** Where this build's own uploads live (bare bucket keys resolve here). */
+export const OWN_MEDIA_HOST = MEDIA_HOSTS[MEDIA_HOSTS.length - 1];
 const OUR_SPACE = "majestic-escape-host-properties.blr1";
 
 const HOST_RE = /^([a-z0-9][a-z0-9-]*)\.([a-z0-9]+)(\.cdn)?\.digitaloceanspaces\.com$/i;
@@ -47,13 +53,14 @@ export function parseSpacesUrl(src) {
   } catch {
     return null;
   }
-  const media = url.hostname.toLowerCase() === MEDIA_HOST && !url.port && !url.username && !url.password;
+  const hostname = url.hostname.toLowerCase();
+  const media = MEDIA_HOSTS.includes(hostname) && !url.port && !url.username && !url.password ? hostname : null;
   const host = media ? null : url.hostname.match(HOST_RE);
   if ((!media && !host) || url.search || url.hash) return null;
   const path = url.pathname.slice(1);
   if (!path || path.endsWith("/") || path.includes("//")) return null;
   const master = path.replace(VARIANT_PATH_RE, "$1");
-  if (media) return { bucket: null, region: null, cdnHost: MEDIA_HOST, originHost: MEDIA_HOST, path: master };
+  if (media) return { bucket: null, region: null, cdnHost: media, originHost: media, path: master };
   // Our own Space was copied to R2 key for key: its stored links are served from MEDIA_HOST too.
   if (`${host[1]}.${host[2]}`.toLowerCase() === OUR_SPACE) return { bucket: host[1], region: host[2], cdnHost: MEDIA_HOST, originHost: MEDIA_HOST, path: master };
   return {

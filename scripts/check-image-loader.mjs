@@ -66,6 +66,26 @@ for (const src of [`https://${lib.MEDIA_HOST}.evil.com/${MKEY}`, `http://${lib.M
   if (lib.parseSpacesUrl(src) !== null) problems.push(`media look-alike accepted: ${src}`);
 }
 
+// --- 1c. dev/staging (2026-12): their own photo bucket on NEXT_PUBLIC_MEDIA_HOST ------
+// Uploads there are ours too (variants on the same host); live photos (seeded listings) still are;
+// without the variable nothing changes (live).
+process.env.NEXT_PUBLIC_MEDIA_HOST = "pub-abc123.r2.dev";
+const envLib = await import(pathToFileURL(path.join(root, "src/lib/spaces-image.js")).href + "?media-host=env");
+delete process.env.NEXT_PUBLIC_MEDIA_HOST;
+const ENV_SRC = `https://pub-abc123.r2.dev/${MKEY}`;
+checked += 1;
+if (!envLib.isSpacesUrl(ENV_SRC)) problems.push(`env media: ${ENV_SRC} should be ours when NEXT_PUBLIC_MEDIA_HOST is set`);
+if (envLib.variantUrl(ENV_SRC, 640) !== `${ENV_SRC}/v1/w640.webp`) problems.push(`env media: variantUrl = ${envLib.variantUrl(ENV_SRC, 640)}`);
+if (envLib.masterUrl(`${ENV_SRC}/v1/w320.webp`) !== ENV_SRC) problems.push(`env media: masterUrl = ${envLib.masterUrl(`${ENV_SRC}/v1/w320.webp`)}`);
+if (envLib.variantUrl(MEDIA, 700) !== `${MEDIA}/v1/w960.webp`) problems.push(`env build: live photos must keep their variants, got ${envLib.variantUrl(MEDIA, 700)}`);
+if (envLib.parseSpacesUrl(`https://pub-abc123.r2.dev.evil.com/${MKEY}`) !== null) problems.push("env media look-alike accepted");
+if (lib.isSpacesUrl(ENV_SRC)) problems.push("without NEXT_PUBLIC_MEDIA_HOST another host must not be ours");
+if (JSON.stringify(lib.MEDIA_HOSTS) !== JSON.stringify([lib.MEDIA_HOST])) problems.push(`MEDIA_HOSTS (live) = ${JSON.stringify(lib.MEDIA_HOSTS)}`);
+if (JSON.stringify(envLib.MEDIA_HOSTS) !== JSON.stringify([lib.MEDIA_HOST, "pub-abc123.r2.dev"])) problems.push(`MEDIA_HOSTS (env) = ${JSON.stringify(envLib.MEDIA_HOSTS)}`);
+if (lib.OWN_MEDIA_HOST !== lib.MEDIA_HOST || envLib.OWN_MEDIA_HOST !== "pub-abc123.r2.dev") problems.push(`OWN_MEDIA_HOST live ${lib.OWN_MEDIA_HOST}, env ${envLib.OWN_MEDIA_HOST}`);
+const summary = fs.readFileSync(path.join(root, "src/app/(landing)/booking-summary/booking-summary-page.jsx"), "utf8");
+if (summary.includes("https://media.majesticescape.in/${")) problems.push("booking summary builds bare keys on the live host: use OWN_MEDIA_HOST");
+
 // --- 2. coverage --------------------------------------------------------------
 const SRC = path.join(root, "src");
 const EXT = [".tsx", ".ts", ".jsx", ".js"];
