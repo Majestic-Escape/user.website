@@ -46,6 +46,7 @@ const ok = () => ({
 const good = hero.validateHero(ok(), source);
 expect(good && good.desktop.key === `site/hero/desktop/${uuid}.jpg` && good.alt === "Rann Utsav — the white desert", "a valid payload is accepted");
 expect(!!hero.validateHero({ ...ok(), desktop: { ...ok().desktop, url: url("desktop", { host: "majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com" }) } }, source), "the CDN host is accepted");
+expect(!!hero.validateHero({ ...ok(), desktop: { ...ok().desktop, url: url("desktop", { host: spaces.MEDIA_HOST }) }, mobile: { ...ok().mobile, url: url("mobile", { host: spaces.MEDIA_HOST }) } }, source), "the R2 media host is accepted (2026-12 move)");
 expect(JSON.stringify(hero.validateHero({ version: 2, alt: null, desktop: null, mobile: null }, source)) === JSON.stringify({ version: 2, alt: null, desktop: null, mobile: null }), "no custom banner");
 const rejects = [
   ["foreign bucket", { desktop: { ...ok().desktop, url: url("desktop", { host: "evil-bucket.blr1.digitaloceanspaces.com" }) } }],
@@ -53,6 +54,8 @@ const rejects = [
   ["http", { desktop: { ...ok().desktop, url: url("desktop", { proto: "http:" }) } }],
   ["javascript:", { desktop: { ...ok().desktop, url: "javascript:alert(1)" } }],
   ["credentials", { desktop: { ...ok().desktop, url: `https://user:pw@majestic-escape-host-properties.blr1.digitaloceanspaces.com/site/hero/desktop/${uuid}.jpg` } }],
+  ["media look-alike", { desktop: { ...ok().desktop, url: url("desktop", { host: `${spaces.MEDIA_HOST}.evil.com` }) } }],
+  ["media port", { desktop: { ...ok().desktop, url: `https://${spaces.MEDIA_HOST}:8443/site/hero/desktop/${uuid}.jpg` } }],
   ["port", { desktop: { ...ok().desktop, url: `https://majestic-escape-host-properties.blr1.digitaloceanspaces.com:8443/site/hero/desktop/${uuid}.jpg` } }],
   ["query", { desktop: { ...ok().desktop, url: `${url("desktop")}?x=1` } }],
   ["hash", { desktop: { ...ok().desktop, url: `${url("desktop")}#x` } }],
@@ -87,15 +90,15 @@ expect(source.delivery === "site", "site delivery is the default");
 expect(!r.isStatic && r.alt === good.alt && r.version === 3, "custom banner resolved");
 expect(r.desktop.avif.split(", ").length === 5 && r.desktop.avif.endsWith(`/_hero/desktop/${uuid}.jpg/v1/w2560.avif 2560w`) && !r.desktop.avif.includes("2805w") && r.desktop.avif.startsWith(`/_hero/desktop/${uuid}.jpg/v1/w960.avif 960w`), `desktop avif srcset: ${r.desktop.avif}`);
 expect(r.mobile.webp === ["640", "960", "1060"].map((w) => `/_hero/mobile/${uuid}.jpg/v1/w${spaces.variantWidthFor(Number(w))}.webp ${w}w`).join(", "), `mobile webp srcset: ${r.mobile.webp}`);
-expect(r.desktop.jpeg === `https://majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com/site/hero/desktop/${uuid}.jpg`, "JPEG fallback is the master on the CDN");
-expect(r.mobile.origin === `https://majestic-escape-host-properties.blr1.digitaloceanspaces.com/site/hero/mobile/${uuid}.jpg/v1/w1280.webp`, `origin fallback: ${r.mobile.origin}`);
+expect(r.desktop.jpeg === `https://${spaces.MEDIA_HOST}/site/hero/desktop/${uuid}.jpg`, `JPEG fallback is the master on the media host: ${r.desktop.jpeg}`);
+expect(r.mobile.origin === `https://${spaces.MEDIA_HOST}/site/hero/mobile/${uuid}.jpg/v1/w1280.webp`, `origin fallback: ${r.mobile.origin}`);
 expect(r.cdnOrigin === null, "no preconnect needed for site delivery");
 // HERO_DELIVERY=cdn: the CDN directly, with a preconnect
 const cdnSource = hero.heroSource({ HERO_DELIVERY: "cdn" });
 const rc = hero.resolveHero(good, { source: cdnSource });
-expect(rc.desktop.avif.endsWith(`https://majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com/site/hero/desktop/${uuid}.jpg/v1/w2560.avif 2560w`), `cdn delivery desktop avif: ${rc.desktop.avif}`);
-expect(rc.mobile.webp === ["640", "960", "1060"].map((w) => `https://majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com/site/hero/mobile/${uuid}.jpg/v1/w${spaces.variantWidthFor(Number(w))}.webp ${w}w`).join(", "), `cdn delivery mobile webp: ${rc.mobile.webp}`);
-expect(rc.cdnOrigin === "https://majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com", "preconnect origin for cdn delivery");
+expect(rc.desktop.avif.endsWith(`https://${spaces.MEDIA_HOST}/site/hero/desktop/${uuid}.jpg/v1/w2560.avif 2560w`), `cdn delivery desktop avif: ${rc.desktop.avif}`);
+expect(rc.mobile.webp === ["640", "960", "1060"].map((w) => `https://${spaces.MEDIA_HOST}/site/hero/mobile/${uuid}.jpg/v1/w${spaces.variantWidthFor(Number(w))}.webp ${w}w`).join(", "), `cdn delivery mobile webp: ${rc.mobile.webp}`);
+expect(rc.cdnOrigin === `https://${spaces.MEDIA_HOST}`, `preconnect origin for cdn delivery: ${rc.cdnOrigin}`);
 expect(rc.mobile.origin === r.mobile.origin && rc.desktop.jpeg === r.desktop.jpeg, "fallbacks do not depend on the delivery");
 
 // --- 4. the rewrite in next.config.ts forwards exactly what resolveHero emits ------
@@ -124,7 +127,7 @@ for (const [label, env, src] of [
   const m = match(rule.source, { decode: decodeURIComponent });
   const dest = compile(rule.destination.replace(/^https:\/\/[^/]+/, ""), { encode: (x) => x });
   const destHost = rule.destination.match(/^https:\/\/([^/]+)/)[1];
-  expect(destHost === `${src.bucket}.cdn.digitaloceanspaces.com`, `${label}: rewrite goes to the CDN of our bucket (${destHost})`);
+  expect(destHost === spaces.MEDIA_HOST, `${label}: rewrite goes to the R2 media host (${destHost})`);
   const payload = { ...ok(), desktop: { ...ok().desktop, url: `https://majestic-escape-host-properties.blr1.digitaloceanspaces.com/${src.prefix}desktop/${uuid}.jpg` }, mobile: { ...ok().mobile, url: `https://majestic-escape-host-properties.blr1.digitaloceanspaces.com/${src.prefix}mobile/${uuid}.jpg` } };
   const resolved = hero.resolveHero(hero.validateHero(payload, src), { source: src });
   const direct = hero.resolveHero(hero.validateHero(payload, src), { source: { ...src, delivery: "cdn" } });

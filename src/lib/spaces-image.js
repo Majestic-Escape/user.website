@@ -14,8 +14,16 @@
 // its own width under every key), so asking for a width the master cannot
 // fill is safe; the loader never returns the master itself.
 
+//
+// 2026-12: the bucket moved to Cloudflare R2 and is served from MEDIA_HOST
+// (masters and variants on the same host, Cloudflare's cache in front). Links
+// still stored on the Spaces hosts keep working: same keys, variants come from
+// MEDIA_HOST once DigitalOcean is gone.
+
 export const VARIANT_SET = "v1";
 export const VARIANT_WIDTHS = [160, 320, 640, 960, 1280, 1600, 1920, 2560, 3840];
+export const MEDIA_HOST = "media.majesticescape.in";
+const OUR_SPACE = "majestic-escape-host-properties.blr1";
 
 const HOST_RE = /^([a-z0-9][a-z0-9-]*)\.([a-z0-9]+)(\.cdn)?\.digitaloceanspaces\.com$/i;
 // WebP for listing photos; the homepage banner also has AVIF renditions.
@@ -38,11 +46,22 @@ export function parseSpacesUrl(src) {
   } catch {
     return null;
   }
-  const host = url.hostname.match(HOST_RE);
-  if (!host || url.search || url.hash) return null;
+  const media = url.hostname.toLowerCase() === MEDIA_HOST && !url.port && !url.username && !url.password;
+  const host = media ? null : url.hostname.match(HOST_RE);
+  if ((!media && !host) || url.search || url.hash) return null;
   const path = url.pathname.slice(1);
   if (!path || path.endsWith("/") || path.includes("//")) return null;
-  return { bucket: host[1], region: host[2], path: path.replace(VARIANT_PATH_RE, "$1") };
+  const master = path.replace(VARIANT_PATH_RE, "$1");
+  if (media) return { bucket: null, region: null, cdnHost: MEDIA_HOST, originHost: MEDIA_HOST, path: master };
+  // Our own Space was copied to R2 key for key: its stored links are served from MEDIA_HOST too.
+  if (`${host[1]}.${host[2]}`.toLowerCase() === OUR_SPACE) return { bucket: host[1], region: host[2], cdnHost: MEDIA_HOST, originHost: MEDIA_HOST, path: master };
+  return {
+    bucket: host[1],
+    region: host[2],
+    cdnHost: `${host[1]}.${host[2]}.cdn.digitaloceanspaces.com`,
+    originHost: `${host[1]}.${host[2]}.digitaloceanspaces.com`,
+    path: master,
+  };
 }
 
 export function isSpacesUrl(src) {
@@ -59,14 +78,14 @@ export function variantWidthFor(width) {
 export function variantUrl(src, width, ext = "webp") {
   const p = parseSpacesUrl(src);
   if (!p) return null;
-  return `https://${p.bucket}.${p.region}.cdn.digitaloceanspaces.com/${p.path}/${VARIANT_SET}/w${variantWidthFor(width)}.${ext === "avif" ? "avif" : "webp"}`;
+  return `https://${p.cdnHost}/${p.path}/${VARIANT_SET}/w${variantWidthFor(width)}.${ext === "avif" ? "avif" : "webp"}`;
 }
 
 /** The master URL of a Spaces object (a variant URL → its master on the origin host). */
 export function masterUrl(src) {
   const p = parseSpacesUrl(src);
   if (!p) return src;
-  return `https://${p.bucket}.${p.region}.digitaloceanspaces.com/${p.path}`;
+  return `https://${p.originHost}/${p.path}`;
 }
 
 /** A srcset of variants for a raw <img>: 1x and 2x of the rendered width. */

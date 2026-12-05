@@ -19,7 +19,7 @@
 // site-hero-perf-notes.md). HERO_DELIVERY=cdn links the CDN directly
 // instead. The first fallback step always goes straight to the Spaces
 // origin, so a problem with either path is covered by the other.
-import { VARIANT_SET, variantWidthFor } from "./spaces-image.js";
+import { MEDIA_HOST, VARIANT_SET, variantWidthFor } from "./spaces-image.js";
 
 export const HERO_SLOTS = Object.freeze({
   // cap: the widest master the server keeps; renditionCap: the widest file
@@ -77,9 +77,12 @@ export function heroSource(env = {}) {
   return { bucket, prefix: qa ? env.SITE_HERO_PREFIX : DEFAULT_PREFIX, delivery: env.HERO_DELIVERY === "cdn" ? "cdn" : "site" };
 }
 
-// "<bucket>.<region>" → the origin and CDN host names of the Space.
-const originHost = (source) => `${source.bucket}.digitaloceanspaces.com`;
-const cdnHost = (source) => `${source.bucket}.cdn.digitaloceanspaces.com`;
+// 2026-12: the bucket moved to Cloudflare R2. Banner links stored on the
+// Space's origin/CDN hosts are still accepted (same keys); everything is
+// delivered from the R2 media host.
+const spacesHosts = (source) => [`${source.bucket}.digitaloceanspaces.com`, `${source.bucket}.cdn.digitaloceanspaces.com`];
+const originHost = () => MEDIA_HOST;
+const cdnHost = () => MEDIA_HOST;
 
 function validSlot(value, slot, source) {
   if (!value || typeof value !== "object") return null;
@@ -91,7 +94,7 @@ function validSlot(value, slot, source) {
   } catch {
     return null;
   }
-  const hosts = [originHost(source), cdnHost(source)];
+  const hosts = [...spacesHosts(source), MEDIA_HOST];
   if (u.protocol !== "https:" || u.username || u.password || u.port || u.search || u.hash || !hosts.includes(u.hostname)) return null;
   let key;
   try {

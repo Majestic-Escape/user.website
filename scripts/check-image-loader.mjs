@@ -45,6 +45,22 @@ for (const v of vectors.vectors) {
   if (!/\.cdn\.digitaloceanspaces\.com\/.+\/v[0-9]+\/w[0-9]+\.webp$/.test(out)) problems.push(`loader returned a non-variant for ${v.src}: ${out}`);
 }
 
+// --- 1b. Cloudflare R2 (2026-12): our bucket is served from MEDIA_HOST --------
+// Links on the media host and links still stored on our Spaces bucket give the
+// same media-host URLs; any other Space stays where it is; look-alikes are refused.
+const MKEY = "listings/64f1c2a3b4c5d6e7f8a9b0c1/0b1e0c1a-1111-4222-8333-444455556666-Villa-Front.jpg";
+const MEDIA = `https://${lib.MEDIA_HOST}/${MKEY}`;
+for (const src of [MEDIA, `https://majestic-escape-host-properties.blr1.digitaloceanspaces.com/${MKEY}`, `https://majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com/${MKEY}`]) {
+  checked += 1;
+  if (lib.variantUrl(src, 700) !== `${MEDIA}/v1/w960.webp`) problems.push(`media: variantUrl(${src}, 700) = ${lib.variantUrl(src, 700)}`);
+  if (lib.masterUrl(`${src}/v1/w320.webp`) !== MEDIA) problems.push(`media: masterUrl(${src}/v1/w320.webp) = ${lib.masterUrl(`${src}/v1/w320.webp`)}`);
+}
+const OTHER = `https://majesticescape.blr1.cdn.digitaloceanspaces.com/${MKEY}`;
+if (lib.variantUrl(OTHER, 700) !== `${OTHER}/v1/w960.webp`) problems.push(`another Space must stay on its own CDN: ${lib.variantUrl(OTHER, 700)}`);
+for (const src of [`https://${lib.MEDIA_HOST}.evil.com/${MKEY}`, `http://${lib.MEDIA_HOST}/${MKEY}`, `https://${lib.MEDIA_HOST}:8443/${MKEY}`, `https://user@${lib.MEDIA_HOST}/${MKEY}`, `https://${lib.MEDIA_HOST}/${MKEY}?x=1`]) {
+  if (lib.parseSpacesUrl(src) !== null) problems.push(`media look-alike accepted: ${src}`);
+}
+
 // --- 2. coverage --------------------------------------------------------------
 const SRC = path.join(root, "src");
 const EXT = [".tsx", ".ts", ".jsx", ".js"];
