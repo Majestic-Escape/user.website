@@ -20,56 +20,33 @@ const HERO_REWRITE = {
 
 const nextConfig: NextConfig = {
   images: {
-    // Listing photos and profile pictures are served from pre-generated
-    // variants on the Spaces CDN (src/lib/spaces-image.js, MediaImage) and
-    // never touch the optimizer; the settings below now only concern the
-    // site's own static images. 960, 1280, 1600 and 2560 are added to the
-    // default device sizes so the srcset can name every CDN variant (no static
-    // image renders at a width that snaps to any of them — checked against
-    // every static `width` prop — so their optimizer URLs and cache entries
-    // are unchanged).
-    deviceSizes: [640, 750, 828, 960, 1080, 1200, 1280, 1600, 1920, 2048, 2560, 3840],
+    // /_next/image runs on our own servers and caches every rendition on disk,
+    // so it only takes a finite set: the site's own static files, no query
+    // string, one quality, these widths (scripts/check-image-loader.mjs).
+    // Listing photos and profile pictures never reach it: they are served as
+    // pre-generated variants from the media host (src/lib/spaces-image.js,
+    // MediaImage). 160–3840 are exactly those variant widths, so a photo
+    // srcset names each variant at its true width; 32 and 64 are for the
+    // small static icons.
+    deviceSizes: [640, 960, 1280, 1600, 1920, 2560, 3840],
+    imageSizes: [32, 64, 160, 320],
+    qualities: [75],
     // Batch P: optimised static images stay cached for 31 days instead of
     // the 60-second default → fewer re-transformations of the same image.
     minimumCacheTTL: 2678400,
-    remotePatterns: [
-      // Listing photos and profile pictures since the 2026-12 move to Cloudflare R2.
-      {
-        protocol: "https",
-        hostname: MEDIA_HOST,
-      },
-      {
-        protocol: "https",
-        hostname: "majesticescape.blr1.cdn.digitaloceanspaces.com",
-      },
-      {
-        protocol: "https",
-        hostname:
-          "majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com",
-      },
-
-      {
-        protocol: "https",
-        hostname: "majesticescape.blr1.cdn.digitaloceanspaces.com",
-      },
-      {
-        protocol: "https",
-        hostname: "majestic-escape-host-properties.blr1.digitaloceanspaces.com",
-      },
-      {
-        protocol: "https",
-        hostname: "s3-media0.fl.yelpcdn.com",
-      },
-
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-      {
-        protocol: "https",
-        hostname: "images.pexels.com",
-      },
-    ],
+    localPatterns: [{ pathname: "/**", search: "" }],
+    // Our bucket only while the variants are switched off
+    // (NEXT_PUBLIC_IMAGE_VARIANTS=off, the rollback in src/lib/spaces-image.js);
+    // otherwise the optimizer fetches no remote image at all.
+    remotePatterns:
+      process.env.NEXT_PUBLIC_IMAGE_VARIANTS === "off"
+        ? [
+            { protocol: "https", hostname: MEDIA_HOST, search: "" },
+            // links still stored on the Space (copied to R2 key for key, 2026-12)
+            { protocol: "https", hostname: "majestic-escape-host-properties.blr1.digitaloceanspaces.com", search: "" },
+            { protocol: "https", hostname: "majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com", search: "" },
+          ]
+        : [],
   },
   eslint: {
     ignoreDuringBuilds: true,

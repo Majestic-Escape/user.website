@@ -297,7 +297,7 @@ export default function BlogPost() {
                     width={600}
                     height={600}
                     className="size-full absolute top-0 start-0 object-cover rounded-lg"
-                    src="/images/img1.png?height=220&width=320"
+                    src="/images/img1.png"
                     alt="Blog Image"
                   />
                 </div>
@@ -318,7 +318,7 @@ export default function BlogPost() {
                     width={600}
                     height={600}
                     className="size-full absolute top-0 start-0 object-cover rounded-lg"
-                    src="/images/sada-fort-karnataka.png?height=220&width=320"
+                    src="/images/sada-fort-karnataka.png"
                     alt="Blog Image"
                   />
                 </div>
@@ -339,7 +339,7 @@ export default function BlogPost() {
                     width={600}
                     height={600}
                     className="size-full absolute top-0 start-0 object-cover rounded-lg"
-                    src="/images/Fish-curry.jpg?height=220&width=320"
+                    src="/images/Fish-curry.jpg"
                     alt="Blog Image"
                   />
                 </div>

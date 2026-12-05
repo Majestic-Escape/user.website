@@ -16,6 +16,7 @@
     "check:payment": "node scripts/check-payment.mjs",
     "check:sections": "node scripts/check-sections.mjs",
     "check:booking": "node scripts/check-booking.mjs",
+    "check:analytics": "node scripts/check-analytics.mjs",
     "check:react-replay": "node scripts/patch-react-hydration-replay.mjs --check"
   },
   "dependencies": {

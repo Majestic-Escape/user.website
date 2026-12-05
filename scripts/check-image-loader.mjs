@@ -10,8 +10,13 @@
 //    MediaImage / MediaImg (src/components/ui/media-image.jsx) or the shared
 //    AvatarImage — otherwise its bytes would come from /_next/image (Vercel
 //    image optimization, the quota this pipeline removes the site from).
+// 3. Optimizer: /_next/image (our own servers since 2026-12) resizes and
+//    caches whatever next.config.ts lets it fetch, so that set must stay
+//    finite — no remote hosts while photos use the CDN loader, no query
+//    strings, one quality, only the widths the layouts use.
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -131,6 +136,45 @@ for (const f of reachable) {
     if (tag === "Image" && usesNextImage) problems.push(`${rel}:${line} <Image src=${src.replace(/\s+/g, " ").slice(0, 60)}> shows media through next/image — use MediaImage`);
     if (tag === "img") problems.push(`${rel}:${line} <img src=${src.replace(/\s+/g, " ").slice(0, 60)}> shows media as a raw img — use MediaImg`);
   }
+}
+
+// --- 3. optimizer -------------------------------------------------------------
+async function imagesConfig(variants) {
+  const saved = process.env.NEXT_PUBLIC_IMAGE_VARIANTS;
+  if (variants === undefined) delete process.env.NEXT_PUBLIC_IMAGE_VARIANTS;
+  else process.env.NEXT_PUBLIC_IMAGE_VARIANTS = variants;
+  try {
+    return (await import(`${pathToFileURL(path.join(root, "next.config.ts")).href}?variants=${variants}`)).default.images;
+  } finally {
+    if (saved === undefined) delete process.env.NEXT_PUBLIC_IMAGE_VARIANTS;
+    else process.env.NEXT_PUBLIC_IMAGE_VARIANTS = saved;
+  }
+}
+const images = await imagesConfig(undefined);
+for (const p of images.remotePatterns || []) problems.push(`next.config.ts: optimizer may fetch ${p.hostname} although photos use the CDN loader`);
+// rollback (NEXT_PUBLIC_IMAGE_VARIANTS=off): photos go through the optimizer, from our bucket only
+const OUR_HOSTS = [lib.MEDIA_HOST, "majestic-escape-host-properties.blr1.digitaloceanspaces.com", "majestic-escape-host-properties.blr1.cdn.digitaloceanspaces.com"];
+const rollback = (await imagesConfig("off")).remotePatterns || [];
+for (const h of OUR_HOSTS) if (!rollback.some((p) => p.hostname === h)) problems.push(`next.config.ts: variants off must let the optimizer fetch ${h}`);
+for (const p of rollback) {
+  if (!OUR_HOSTS.includes(p.hostname) || p.protocol !== "https" || p.port !== undefined || p.search !== "") problems.push(`next.config.ts: remote pattern ${JSON.stringify(p)} is not one of our bucket hosts over https without a query`);
+}
+if (!images.localPatterns?.length || images.localPatterns.some((p) => p.search !== "")) problems.push('next.config.ts: localPatterns must refuse query strings (search: "")');
+// qualities: exactly those the code asks for (none set anywhere = next/image's default 75)
+const qualities = new Set([75]);
+for (const f of reachable) for (const m of fs.readFileSync(f, "utf8").matchAll(/\bquality=\{?\s*["']?(\d+)/g)) qualities.add(Number(m[1]));
+const sortNum = (a) => [...a].sort((x, y) => x - y);
+if (JSON.stringify(sortNum(images.qualities || [])) !== JSON.stringify(sortNum(qualities))) problems.push(`next.config.ts: images.qualities ${JSON.stringify(images.qualities)} ≠ the qualities the code uses ${JSON.stringify(sortNum(qualities))}`);
+// widths: every CDN variant (so a photo srcset names each at its true width); anything
+// narrower than the smallest variant is for small static icons; nothing else
+const { imageConfigDefault } = createRequire(path.join(root, "package.json"))("next/dist/shared/lib/image-config.js");
+const widths = [...(images.imageSizes ?? imageConfigDefault.imageSizes), ...(images.deviceSizes ?? imageConfigDefault.deviceSizes)];
+for (const w of lib.VARIANT_WIDTHS) if (!widths.includes(w)) problems.push(`next.config.ts: variant width ${w} missing from deviceSizes/imageSizes`);
+for (const w of widths) if (w >= lib.VARIANT_WIDTHS[0] && !lib.VARIANT_WIDTHS.includes(w)) problems.push(`next.config.ts: width ${w} is not a CDN variant width`);
+// local images in reachable code carry no query string (localPatterns refuse it)
+for (const f of reachable) {
+  const code = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  for (const m of code.matchAll(/["'`](\/[^"'`\s?]+\.(?:png|jpe?g|webp|avif|gif))\?[^"'`]*["'`]/gi)) problems.push(`${path.relative(root, f).split(path.sep).join("/")}: local image with a query string ${m[0]}`);
 }
 
 console.log(`[image-loader] vectors: ${checked} widths across ${vectors.vectors.length} sources OK; not-ours: ${vectors.notOurs.length}`);

@@ -7,7 +7,7 @@ import SubHeading from "@/components/ui/sub-heading";
 const blogPosts = [
   {
     id: 1,
-    image: "/images/sada-fort-karnataka.png?height=220&width=320",
+    image: "/images/sada-fort-karnataka.png",
     category: "Stays",
     route: "top-5-reasons-why-homestays-are-better-than-hotels",
     title: "Top 5 Reasons Why Homestays Are Better Than Hotels",
@@ -15,7 +15,7 @@ const blogPosts = [
   },
   {
     id: 2,
-    image: "/images/img1.png?height=220&width=320",
+    image: "/images/img1.png",
     category: "Adventure",
     route: "how-to-plan-a-budget-trip-without-compromising-comfort",
     title: "How to Plan a Budget Trip Without Compromising Comfort",
@@ -23,7 +23,7 @@ const blogPosts = [
   },
   {
     id: 3,
-    image: "/images/white_water_rafting.png?height=220&width=320",
+    image: "/images/white_water_rafting.png",
     category: "Adventure",
     route: "how-to-choose-the-perfect-homestay-for-your-family-trip",
     title: "How to Choose the Perfect Homestay for Your Family Trip",
@@ -31,7 +31,7 @@ const blogPosts = [
   },
   {
     id: 4,
-    image: "/images/Fish-curry.jpg?height=220&width=320",
+    image: "/images/Fish-curry.jpg",
     category: "Food",
     route: "spice-of-life-a-culinary-journey-through-goan-cuisine",
     title: "Spice of Life: A Culinary Journey Through Goan Cuisine",
