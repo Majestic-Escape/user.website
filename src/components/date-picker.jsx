@@ -7,7 +7,7 @@ import { closeButtonCls, darkButtonCls } from "@/components/booking/styles"
 import { cn } from "@/lib/utils"
 
 // "When's your trip?" for the contact-host form. Same calendar as search and the
-// stay page (round days, range band, past days off); Next hands back { from, to }.
+// stay page (round days, range band, past days off); Save hands back { from, to }.
 /**
  * @param {object} props
  * @param {(dates: any) => void} props.onSelect called with { from, to }
@@ -36,7 +36,7 @@ export function DatePicker({ onSelect, onClose, initialDates = undefined, number
 
       <div className="flex w-full items-center justify-between gap-3 border-t border-gray-200 pt-4">
         <p className="min-w-0 flex-1 truncate text-sm text-stone" aria-live="polite">
-          {hasOnlyStart ? "Now pick check-out date" : hasFullRange ? "Looks good, tap Next" : "Pick check-in & check-out"}
+          {hasOnlyStart ? "Now pick check-out date" : hasFullRange ? "Looks good, tap Save" : "Pick check-in & check-out"}
         </p>
         <button
           type="button"
@@ -44,9 +44,9 @@ export function DatePicker({ onSelect, onClose, initialDates = undefined, number
             if (hasFullRange) onSelect({ from: range.from, to: range.to })
           }}
           disabled={!hasFullRange}
-          className={cn(darkButtonCls, "h-10 shrink-0 px-5 text-sm")}
+          className={cn(darkButtonCls, "shrink-0")}
         >
-          Next
+          Save
         </button>
       </div>
     </div>

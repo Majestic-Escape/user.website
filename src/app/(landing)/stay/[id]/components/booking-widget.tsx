@@ -531,8 +531,9 @@ export default function BookingWidget({
               >
                 Clear dates
               </button>
-              <button type="button" className={cn(darkButtonCls, "h-10 px-5 text-sm")} onClick={() => setCalendarOpen(false)}>
-                Close
+              {/* Same Save as the phone dates sheet; picks here already apply, so it closes */}
+              <button type="button" className={darkButtonCls} disabled={!full || loading || clash} onClick={() => setCalendarOpen(false)}>
+                Save
               </button>
             </div>
           </CardCalendarContent>

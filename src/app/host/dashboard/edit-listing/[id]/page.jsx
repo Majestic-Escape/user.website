@@ -343,7 +343,7 @@ export default function EditListing({ params }) {
         <StepProgressLine currentStep={currentStep} totalSteps={editSteps.length} />
         <div className="container max-w-7xl mx-auto px-4 flex justify-between items-center">
           <Button
-            className="py-5 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"
+            className="h-12 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"
             onClick={handlePrevious}
             disabled={currentStep === 0}
             variant="ghost"
@@ -353,14 +353,14 @@ export default function EditListing({ params }) {
           {currentStep === editSteps.length - 1 ? (
             <Button
               onClick={handleSubmit}
-              className="bg-primaryGreen rounded-3xl hover:bg-brightGreen py-5 px-6 text-white"
+              className="bg-primaryGreen rounded-3xl hover:bg-brightGreen h-12 px-6 text-white"
             >
               Update Listing
             </Button>
           ) : (
             <Button
               onClick={handleNext}
-              className="bg-primaryGreen rounded-3xl hover:bg-brightGreen py-5 px-6 text-white"
+              className="bg-primaryGreen rounded-3xl transition-all hover:bg-brightGreen w-40 [@media(min-width:360px)]:w-48 h-12 px-4 [@media(min-width:360px)]:px-6 text-white"
             >
               Next
             </Button>
