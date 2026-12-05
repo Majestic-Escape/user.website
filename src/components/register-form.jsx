@@ -143,7 +143,7 @@ export default function RegisterPage() {
           case "OTP_COOLDOWN":
           case "TOO_MANY_REQUESTS":
             // the server says how long to wait (sign-in code limits)
-            toast.error(errorData.message || "Please wait a minute before asking for another code.");
+            toast.error(data.message || "Please wait a minute before asking for another code.");
             break;
           default:
             toast.error("Couldn't send OTP, please try again");
