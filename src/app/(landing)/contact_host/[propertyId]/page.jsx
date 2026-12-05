@@ -552,7 +552,7 @@ export default function ContactHostPage() {
                 </PopoverTrigger>
                 {/* above the phone message sheet (z-[1003]); at z-200 it opened unseen behind it */}
                 <PopoverContent
-                  className="w-auto max-w-[95vw] p-4 z-[1010]"
+                  className="w-auto max-w-[95vw] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain p-4 z-[1010]"
                   align="end"
                   sideOffset={6}
                 >
@@ -963,7 +963,7 @@ export default function ContactHostPage() {
                           </button>
                         )}
                       </PopoverTrigger>
-                      <PopoverContent className="w-auto max-w-[95vw] p-4" align="end" sideOffset={6}>
+                      <PopoverContent className="w-auto max-w-[95vw] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain p-4" align="end" sideOffset={6}>
                         <DatePicker
                           initialDates={selectedDates || undefined}
                           onSelect={(dates) => {

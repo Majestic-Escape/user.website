@@ -360,7 +360,7 @@ export default function EditListing({ params }) {
           ) : (
             <Button
               onClick={handleNext}
-              className="bg-primaryGreen rounded-3xl transition-all hover:bg-brightGreen w-48 h-12 px-6 text-white"
+              className="bg-primaryGreen rounded-3xl transition-all hover:bg-brightGreen w-40 [@media(min-width:360px)]:w-48 h-12 px-4 [@media(min-width:360px)]:px-6 text-white"
             >
               Next
             </Button>
