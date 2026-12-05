@@ -158,7 +158,7 @@ export default function BookingSummaryPage() {
   const propertyImageSrc = queryData?.propertyImage
     ? /^https?:\/\//.test(queryData.propertyImage)
       ? queryData.propertyImage
-      : `https://majestic-escape-host-properties.blr1.digitaloceanspaces.com/${queryData.propertyImage}`
+      : `https://media.majesticescape.in/${queryData.propertyImage}` // 2026-12: bucket on Cloudflare R2
     : null;
   const stayId = safeStayId(queryData?.propertyId);
   const bookingId = safeBookingId(queryData?.bookingId);
