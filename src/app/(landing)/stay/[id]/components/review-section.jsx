@@ -420,7 +420,7 @@ export default function ReviewSection({ reviews, isLoading, error, property }) {
         </h2>
         <Link
           href="/manage-bookings"
-          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-absoluteDark px-4 text-sm font-semibold transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-primaryGreen px-4 text-sm font-semibold transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen"
         >
           Write a review
         </Link>
@@ -441,7 +441,7 @@ export default function ReviewSection({ reviews, isLoading, error, property }) {
         <button
           type="button"
           onClick={() => setAllOpen(true)}
-          className="mt-6 w-full rounded-lg border border-absoluteDark px-6 py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:w-auto"
+          className="mt-6 w-full rounded-lg border border-primaryGreen px-6 py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen md:w-auto"
         >
           Show all {total} reviews
         </button>
@@ -528,7 +528,7 @@ function ReviewsSheet({ open, onOpenChange, propertyId, first, total, avg }) {
             type="button"
             onClick={() => q.fetchNextPage()}
             disabled={q.isFetchingNextPage}
-            className="w-full rounded-lg border border-absoluteDark px-6 py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 disabled:opacity-60"
+            className="w-full rounded-lg border border-primaryGreen px-6 py-3 text-[15px] font-semibold transition-colors hover:bg-gray-50 disabled:opacity-60"
           >
             {q.isFetchingNextPage ? "Loading…" : "Show more reviews"}
           </button>

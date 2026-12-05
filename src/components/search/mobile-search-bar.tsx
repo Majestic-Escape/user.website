@@ -66,13 +66,13 @@ export default function MobileSearchBar() {
         <span
           className={cn(
             "flex h-10 w-10 items-center justify-center rounded-full border bg-white text-absoluteDark transition-[border-color,transform] duration-150 group-active:scale-95 motion-reduce:group-active:scale-100",
-            count ? "border-absoluteDark" : "border-input",
+            count ? "border-primaryGreen" : "border-input",
           )}
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
         </span>
         {count ? (
-          <span aria-hidden="true" className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-absoluteDark px-1 text-[10px] font-semibold text-white ring-2 ring-white">
+          <span aria-hidden="true" className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-primaryGreen px-1 text-[10px] font-semibold text-white ring-2 ring-white">
             {count}
           </span>
         ) : null}

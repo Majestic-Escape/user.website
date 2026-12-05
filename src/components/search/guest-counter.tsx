@@ -21,7 +21,7 @@ type StepperProps = {
 export function Stepper({ label, value, onChange, canDecrease: dec, canIncrease = true, zeroLabel, size = "md" }: StepperProps) {
   const btn = cn(
     "flex shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-graphite transition-[transform,border-color,color,opacity] duration-150",
-    "[@media(hover:hover)]:hover:border-absoluteDark [@media(hover:hover)]:hover:text-absoluteDark active:scale-90 motion-reduce:active:scale-100",
+    "[@media(hover:hover)]:hover:border-primaryGreen [@media(hover:hover)]:hover:text-primaryGreen active:scale-90 motion-reduce:active:scale-100",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen focus-visible:ring-offset-2",
     "disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-gray-300 disabled:active:scale-100",
     size === "lg" ? "h-[44px] w-[44px]" : "h-9 w-9",

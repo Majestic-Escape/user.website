@@ -300,7 +300,7 @@ export default function PropertyAmenities({
         {matchedAmenities.length > 8 && (
           <Button
             variant="outline"
-            className="mt-6 min-h-[44px] rounded-lg border-absoluteDark px-6 text-[15px] font-semibold"
+            className="mt-6 min-h-[44px] rounded-lg border-primaryGreen px-6 text-[15px] font-semibold"
             onClick={() => setShowAmenitiesDialog(true)}
           >
             Show all {matchedAmenities.length} amenities

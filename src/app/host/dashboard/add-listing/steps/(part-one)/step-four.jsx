@@ -103,7 +103,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 size="icon"
                 onClick={() => handleDecrement(setGuests)}
                 disabled={guests === null || guests <= 1}
-                className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
               >
                 <Minus className="h-5 w-5" />
               </Button>
@@ -114,7 +114,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 // If the state is null, show an empty string
                 value={guests === null ? "" : guests}
                 onChange={(e) => handleNumericChange(e, setGuests)}
-                className="w-16 mx-2 no-spinner border-absoluteDark text-center"
+                className="w-16 mx-2 no-spinner border-gray-300 text-center"
               />
 
               <Button
@@ -122,7 +122,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 variant="outline"
                 size="icon"
                 onClick={() => handleIncrement(setGuests)}
-                className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
               >
                 <Plus className="h-5 w-5" />
               </Button>
@@ -142,7 +142,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 size="icon"
                 onClick={() => handleDecrement(setBedrooms)}
                 disabled={bedrooms === null || bedrooms <= 1}
-                className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
               >
                 <Minus className="h-5 w-5" />
               </Button>
@@ -152,7 +152,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 type="number"
                 value={bedrooms === null ? "" : bedrooms}
                 onChange={(e) => handleNumericChange(e, setBedrooms)}
-                className="w-16 mx-2 no-spinner border-absoluteDark text-center"
+                className="w-16 mx-2 no-spinner border-gray-300 text-center"
               />
 
               <Button
@@ -160,7 +160,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 variant="outline"
                 size="icon"
                 onClick={() => handleIncrement(setBedrooms)}
-                className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
               >
                 <Plus className="h-5 w-5" />
               </Button>
@@ -180,7 +180,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 size="icon"
                 onClick={() => handleDecrement(setBeds)}
                 disabled={beds === null || beds <= 1}
-                className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
               >
                 <Minus className="h-5 w-5" />
               </Button>
@@ -190,7 +190,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 type="number"
                 value={beds === null ? "" : beds}
                 onChange={(e) => handleNumericChange(e, setBeds)}
-                className="w-16 mx-2 no-spinner border-absoluteDark text-center"
+                className="w-16 mx-2 no-spinner border-gray-300 text-center"
               />
 
               <Button
@@ -198,7 +198,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 variant="outline"
                 size="icon"
                 onClick={() => handleIncrement(setBeds)}
-                className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
               >
                 <Plus className="h-5 w-5" />
               </Button>
@@ -218,7 +218,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 size="icon"
                 onClick={() => handleDecrement(setBathrooms)}
                 disabled={bathrooms === null || bathrooms <= 1}
-                className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
               >
                 <Minus className="h-5 w-5" />
               </Button>
@@ -228,7 +228,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 type="number"
                 value={bathrooms === null ? "" : bathrooms}
                 onChange={(e) => handleNumericChange(e, setBathrooms)}
-                className="w-16 mx-2 no-spinner border-absoluteDark text-center"
+                className="w-16 mx-2 no-spinner border-gray-300 text-center"
               />
 
               <Button
@@ -236,7 +236,7 @@ export function DescribeYourPlace({ updateFormData, formData }) {
                 variant="outline"
                 size="icon"
                 onClick={() => handleIncrement(setBathrooms)}
-                className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
               >
                 <Plus className="h-5 w-5" />
               </Button>

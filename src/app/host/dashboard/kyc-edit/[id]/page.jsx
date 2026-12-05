@@ -302,7 +302,7 @@ export default function KycEdit({ params }) {
           <div className="gap-x-4 flex">
             <Button
               onClick={handleSaveAndExit}
-              className="bg-gray-100 hover:bg-gray-200 text-sm text-absoluteDark border-absoluteDark border py-2 px-4 rounded-3xl"
+              className="bg-gray-100 hover:bg-gray-200 text-sm text-absoluteDark border-primaryGreen border py-2 px-4 rounded-3xl"
             >
               Save & Exit
             </Button>
@@ -324,7 +324,7 @@ export default function KycEdit({ params }) {
         {/* No inner px below 360: footer p-4 + px-4 left "Back" 1px from the w-48 "Next". */}
         <div className="container max-w-7xl mx-auto [@media(min-width:360px)]:px-4 flex justify-between items-center">
           <Button
-            className="py-5 px-6 bg-gray-100 border-absoluteDark border text-absoluteDark font-normal rounded-3xl"
+            className="py-5 px-6 bg-gray-100 border-primaryGreen border text-absoluteDark font-normal rounded-3xl"
             onClick={handlePrevious}
             disabled={currentStep === 0 || isPublished}
             variant="ghost"

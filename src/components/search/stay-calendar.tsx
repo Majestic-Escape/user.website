@@ -90,15 +90,15 @@ export default function StayCalendar({
         cell: cn(
           "relative flex flex-1 justify-center p-0 text-center",
           band &&
-            "[&:has(>.day-range-middle)]:bg-gray-100 [&:has(>.day-range-start)]:bg-[linear-gradient(90deg,transparent_50%,#f3f4f6_50%)] [&:has(>.day-range-end)]:bg-[linear-gradient(270deg,transparent_50%,#f3f4f6_50%)]",
+            "[&:has(>.day-range-middle)]:bg-[#e9f0e4] [&:has(>.day-range-start)]:bg-[linear-gradient(90deg,transparent_50%,#e9f0e4_50%)] [&:has(>.day-range-end)]:bg-[linear-gradient(270deg,transparent_50%,#e9f0e4_50%)]",
         ),
         day: cn(
-          "rounded-full text-sm font-medium text-absoluteDark transition-shadow duration-150 hover:ring-1 hover:ring-inset hover:ring-absoluteDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen",
+          "rounded-full text-sm font-medium text-absoluteDark transition-shadow duration-150 hover:ring-1 hover:ring-inset hover:ring-primaryGreen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryGreen",
           // list: as wide as the column allows, up to 44 px (7 × 44 + padding
           // would overflow phones narrower than ~353 px)
           list ? "aspect-square w-full max-w-[44px]" : "h-10 w-10",
         ),
-        day_selected: "bg-absoluteDark text-white hover:bg-absoluteDark hover:text-white focus-visible:ring-offset-2",
+        day_selected: "bg-primaryGreen text-white hover:bg-primaryGreen hover:text-white focus-visible:ring-offset-2",
         day_range_start: "day-range-start",
         day_range_end: "day-range-end",
         day_range_middle: "day-range-middle !bg-transparent !text-absoluteDark",

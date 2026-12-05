@@ -102,7 +102,7 @@ export function BathroomSelector({ updateFormData, formData }) {
                       variant="outline"
                       size="icon"
                       onClick={() => updateCount(bathroom.id, false)}
-                      className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                      className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
                       disabled={bathroom.count === 0}
                     >
                       <Minus className="h-5 w-5" />
@@ -116,7 +116,7 @@ export function BathroomSelector({ updateFormData, formData }) {
                       size="icon"
                       onClick={() => updateCount(bathroom.id, true)}
                       disabled={totalSelected >= MAX_BATHROOMS}
-                      className="transition-all h-9 w-9 bg-gray-50 border border-absoluteDark rounded-full duration-200 ease-in-out"
+                      className="transition-all h-9 w-9 bg-gray-50 border border-primaryGreen rounded-full duration-200 ease-in-out"
                     >
                       <Plus className="h-5 w-5" />
                     </Button>

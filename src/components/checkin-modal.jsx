@@ -168,7 +168,7 @@ export default function CheckInModal({
             disabled={!checkinTime || !checkoutTime}
             className={`px-4 py-2 text-sm rounded-md text-white ${
               checkinTime && checkoutTime
-                ? "bg-black hover:bg-gray-800"
+                ? "bg-primaryGreen hover:bg-brightGreen"
                 : "bg-gray-300 cursor-not-allowed"
             }`}
             onClick={saveData}

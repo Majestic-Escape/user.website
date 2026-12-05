@@ -3,7 +3,7 @@
 import * as React from "react"
 import { X } from "lucide-react"
 import StayCalendar from "@/components/search/stay-calendar"
-import { closeButtonCls, darkButtonCls } from "@/components/booking/styles"
+import { closeButtonCls, saveButtonCls } from "@/components/booking/styles"
 import { cn } from "@/lib/utils"
 
 // "When's your trip?" for the contact-host form. Same calendar as search and the
@@ -45,7 +45,7 @@ export function DatePicker({ onSelect, onClose, initialDates = undefined, number
             if (hasFullRange) onSelect({ from: range.from, to: range.to })
           }}
           disabled={!hasFullRange}
-          className={cn(darkButtonCls, "shrink-0")}
+          className={cn(saveButtonCls, "shrink-0")}
         >
           Save
         </button>

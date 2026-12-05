@@ -86,7 +86,7 @@ export default function Page (){
         <Link
           
           href={"/host/dashboard/"}
-          className='bg-gray-100 hover:bg-gray-200 text-sm text-absoluteDark border-absoluteDark border py-2.5 px-6 rounded-3xl'
+          className='bg-gray-100 hover:bg-gray-200 text-sm text-absoluteDark border-primaryGreen border py-2.5 px-6 rounded-3xl'
           >
        Exit
           </Link>
