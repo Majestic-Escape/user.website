@@ -3,6 +3,7 @@
 import { startTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { isStaleChunkError, shouldReloadForStaleChunk } from "@/lib/stale-chunk";
 
 // Shared UI for the route-segment error boundaries (`error.jsx`). Rendered in
 // place of the failed segment while layouts and providers stay mounted, so
@@ -24,8 +25,11 @@ export default function RouteError({
 
   useEffect(() => {
     // In production Next strips the message; the digest is what identifies
-    // the server-side error in Vercel logs.
+    // the server-side error in the server logs.
     console.error("[route-error]", error?.digest ?? "", error);
+    // A tab opened before a deploy asked for a page file the new release no longer has: load the page fresh
+    // (once; see src/lib/stale-chunk.js) instead of showing this error.
+    if (isStaleChunkError(error) && shouldReloadForStaleChunk()) window.location.reload();
   }, [error]);
 
   const retry = () => {
