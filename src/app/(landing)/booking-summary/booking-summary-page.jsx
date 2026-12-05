@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import MediaImage, { PHOTO_PLACEHOLDER } from "@/components/ui/media-image";
+import { OWN_MEDIA_HOST } from "@/lib/spaces-image";
 import { formatINR, formatTime12h, parseDate } from "@/lib/format";
 import LoginLink from "@/components/login-link";
 import { LIVE } from "@/lib/query-presets";
@@ -158,7 +159,7 @@ export default function BookingSummaryPage() {
   const propertyImageSrc = queryData?.propertyImage
     ? /^https?:\/\//.test(queryData.propertyImage)
       ? queryData.propertyImage
-      : `https://media.majesticescape.in/${queryData.propertyImage}` // 2026-12: bucket on Cloudflare R2
+      : `https://${OWN_MEDIA_HOST}/${queryData.propertyImage}` // 2026-12: bucket on Cloudflare R2 (dev/staging: their own)
     : null;
   const stayId = safeStayId(queryData?.propertyId);
   const bookingId = safeBookingId(queryData?.bookingId);

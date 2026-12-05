@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { Check, Dot, X } from "lucide-react";
 import Heading from "@/components/ui/heading";
 import { toast } from "sonner";
+import { IS_PRODUCTION_SITE } from "@/lib/deploy-env";
 
 // Tour photos: pre-generated WebP (scripts/optimize-static-images.mjs →
 // public/images/tour/gen, the listing-photo policy) over the light-grey
@@ -242,6 +243,11 @@ function BookingModal({ isOpen, source, onClose, data }: BookingModalProps) {
     e.preventDefault();
 
     if (!validate()) return;
+    // Dev and staging: no Facebook event and no lead to the agency's webhook.
+    if (!IS_PRODUCTION_SITE) {
+      toast.info("Test site: your details were not sent.");
+      return;
+    }
 
     setLoading(true);
 
